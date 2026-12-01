@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+*.pyc
+.idea/
+
+SNEC_models/
+mcmc_results/
+figures/
+
+SNEC_models
