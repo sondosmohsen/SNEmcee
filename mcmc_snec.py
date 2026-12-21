@@ -413,10 +413,31 @@ def emcee_fit_params(SN_name, res_dir, n_walkers, n_steps, burn_in, ranges_dict,
         n_params = 8
     else:
         n_params = 6
-    if init_guesses is None:
-        init_guesses = initial_guesses(ranges_dict, n_walkers, csm)
-    initialize_empty_models(ranges_dict)
+
     data = load_SN_data(fitting_type, SN_name)
+
+    if init_guesses is None:
+        # Restrict the initial explosion-time shifts to physically valid values.
+        earliest_detection = min(
+            observations['t_from_explosion'].min()
+            for observations in data.values()
+            if not observations.empty
+        )
+
+        initial_ranges = ranges_dict.copy()
+
+        t_min = ranges_dict['t'][0]
+        t_max = min(ranges_dict['t'][-1], earliest_detection)
+
+        if t_max <= t_min:
+            raise ValueError("No physically valid explosion-time range.")
+
+        initial_ranges['t'] = [t_min, t_max]
+
+        init_guesses = initial_guesses(initial_ranges, n_walkers, csm)
+
+    initialize_empty_models(ranges_dict)
+
     time_now = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     write_params_file(ranges_dict, SN_name, n_walkers, n_steps,
                                 csm, LumThreshold, normalization, burn_in, time_now, res_dir)
