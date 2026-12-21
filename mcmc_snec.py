@@ -140,14 +140,15 @@ def temp_thresh_cutoff(requested_theta, ranges_dict, data_x):
     return max_x, temp_fit
 
 
-def calc_likelihood(data_x, data_y, data_dy, y_fit, normalization):
-    # calculate the log likelihood
-    df = len(data_y) - 1
+def calc_likelihood(data_x,data_y,data_dy,y_fit,normalization):
+    if len(data_y)<2:
+        return -np.inf
+    df=len(data_y)-1
     if normalization:
-        norm = len(data_y)
+        norm=len(data_y)
     else:
-        norm = 1
-    return chi2.logpdf(chi_square_norm(data_x, data_y, data_dy, data_x, y_fit), df) / norm
+        norm=1
+    return chi2.logpdf(chi_square_norm(data_x,data_y,data_dy,data_x,y_fit),df)/norm
 
 
 def calc_lum_likelihood(theta, data_dict, ranges_dict, normalization, LumThreshold=False):
