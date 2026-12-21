@@ -362,6 +362,7 @@ def write_params_file(parameter_ranges, SN_name, n_walkers, n_steps, csm, LumThr
                                            't_range': str(parameter_ranges['t']),
                                            'n_walkers': n_walkers, 'n_steps': n_steps,
                                            'burn_in': burn_in,
+                                           'chain_order': 'walker-major',
                                            'csm': csm,
                                            'normalization': normalization,
                                            'Tthreshold_lum' : LumThreshold,

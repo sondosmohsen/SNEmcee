@@ -284,6 +284,57 @@ def range_bounds(ranges_list):
         tup_list.append((np.min(ranges_list[i]), np.max(ranges_list[i])))
     return tup_list
 
+def load_sampler_chain(result_path, run_params, ranges_dict):
+    n_walkers = int(run_params.iloc[0]['n_walkers'])
+    n_steps = int(run_params.iloc[0]['n_steps'])
+    n_params = len(ranges_dict)
+
+    flat_sampler_path = os.path.join(result_path, 'flat_sampler.csv')
+    sampler_array = np.loadtxt(flat_sampler_path, delimiter=',', ndmin=2)
+
+    # Check the expected dimensions.
+    if sampler_array.shape != (n_walkers * n_steps, n_params):
+        raise ValueError("Unexpected flat sampler dimensions.")
+
+    # Read the recorded chain order.
+    if 'chain_order' in run_params.columns:
+        chain_order = run_params.iloc[0]['chain_order']
+    else:
+        raise ValueError(
+            f"Missing chain_order in {result_path}. "
+            "Please specify the original chain storage order.")
+
+    if chain_order == 'walker-major':
+        sampler_chain = sampler_array.reshape(
+            n_walkers, n_steps, n_params)
+
+    elif chain_order == 'step-major':
+        sampler_chain = sampler_array.reshape(
+            n_steps, n_walkers, n_params).transpose(1, 0, 2)
+
+    else:
+        raise ValueError(f"Unknown chain order: {chain_order}")
+
+    return sampler_chain
+
+
+def load_sampler_no_burnin(result_path, run_params, ranges_dict):
+    burn_in = int(run_params.iloc[0]['burn_in'])
+    sampler_chain = load_sampler_chain(
+        result_path, run_params, ranges_dict)
+
+    if not 0 <= burn_in < sampler_chain.shape[1]:
+        raise ValueError("Invalid burn-in value.")
+
+    # Remove burn-in steps separately for each walker.
+    sampler_chain_no_burnin = sampler_chain[:, burn_in:, :]
+
+    # Flatten the remaining samples.
+    # Flatten in step-major order for plotting.
+    sampler_flat = sampler_chain_no_burnin.transpose(1, 0, 2).reshape(
+        -1, sampler_chain.shape[2])
+
+    return pd.DataFrame(sampler_flat, columns=list(ranges_dict.keys()))
 
 def overlay_corner_plot(result_paths_list, output_dir, name_list, filename):
     ranges_dicts_list = []
@@ -292,13 +343,8 @@ def overlay_corner_plot(result_paths_list, output_dir, name_list, filename):
         run_params_path = os.path.join(result_path, 'run_parameters.csv')
         run_params = pd.read_csv(run_params_path, index_col=0).T
         ranges_dict = import_ranges(run_params.columns.values, run_params)
-        params = ranges_dict.keys()
-        n_walkers = int(run_params.iloc[0]['n_walkers'])
-        burn_in = int(run_params.iloc[0]['burn_in'])
-        flat_sampler_path = os.path.join(result_path, 'flat_sampler.csv')
-        flat_sampler_noburnin = pd.read_csv(flat_sampler_path,
-                                            names=params,
-                                            skiprows=(burn_in - 1) * (n_walkers))
+        flat_sampler_noburnin = load_sampler_no_burnin(
+            result_path, run_params, ranges_dict)
         ranges_dicts_list.append(ranges_dict)
         flat_sampler_list.append(flat_sampler_noburnin)
     #labels = list(ranges_dicts_list[0].keys())
@@ -356,9 +402,8 @@ def chain_plots(result_path, output_dir, first_stage_steps=None):
     n_walkers = int(run_params.iloc[0]['n_walkers'])
     n_steps = int(run_params.iloc[0]['n_steps'])
     burn_in = int(run_params.iloc[0]['burn_in'])
-    flat_sampler_path = os.path.join(result_path, 'flat_sampler.csv')
-    sampler_array = np.genfromtxt(flat_sampler_path, delimiter=',')
-    sampler_chain = sampler_array.reshape((n_walkers, n_steps, len(params)))
+    sampler_chain = load_sampler_chain(
+        result_path, run_params, ranges_dict)
     keys = list(ranges_dict.keys())
     for i in range(len(keys)):
         key = keys[i]
@@ -386,10 +431,8 @@ def get_args_from_file(result_path, ax, data_type, add_martinez=False):
     normalization = str(run_params.iloc[0]['normalization']).lower() == "true"
     LumThreshold = str(run_params.iloc[0]['Tthreshold_lum']).lower() == "true"
     data_dict = mcmc_snec.load_SN_data(data_type, SN_name)
-    flat_sampler_path = os.path.join(result_path, 'flat_sampler.csv')
-    sampler_df = pd.read_csv(flat_sampler_path,
-                                        names=params,
-                                        skiprows=(burn_in - 1) * (n_walkers))
+    sampler_df = load_sampler_no_burnin(
+        result_path, run_params, ranges_dict)
     args = [SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax, normalization, LumThreshold, add_martinez]
     return args
 
