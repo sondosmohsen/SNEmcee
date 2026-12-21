@@ -17,6 +17,7 @@ colors = {'u': 'indigo', 'g': 'green', 'r': 'red', 'i': 'dimgrey', 'z': 'black',
 
 
 def add_likelihood_to_file(model_name, fit_type, likeli, output_dir):
+    os.makedirs(output_dir, exist_ok=True)
     filepath = os.path.join(output_dir, 'log_likelihoods.txt')
     if not os.path.exists(filepath):
         f = pd.DataFrame({'model_name':[], 'fit_type':[], 'log_likelihood':[]})
@@ -83,56 +84,50 @@ def result_text_from_dict(param_dict, ranges_dict):
                     rounded_str(param_dict['R_upper']) + ']\n'
     return res_text
 
-
-def open_reshape_3d_array(output_dir, type, step):
-    array_2d = np.genfromtxt(os.path.join(output_dir, type+ '_models_step' + str(step) + '.txt'))
-    shape_2d = array_2d.shape
-    array_3d = array_2d.reshape((shape_2d[0], 2, shape_2d[1]/2))
-    return array_3d
-
-
-def add_model_martinez(SN_name, ranges_dict, x_data, y_data, dy_data, fig_type, ax):
+def add_model_martinez(SN_name, ranges_dict, x_data, y_data, dy_data, fig_type, ax, normalization=False, LumThreshold=False):
     martinez_path = os.path.join('SN_data', 'martinez_results_table.csv')
     martinez_df = pd.read_csv(martinez_path)
     results_row = martinez_df.loc[martinez_df['SN'] == SN_name]
     results_row = results_row.iloc[0]
+    param_dict = {column_name: value for column_name, value in results_row.items()}
+    results_text = result_text_from_dict(param_dict, ranges_dict)
     log_likeli = []
     requested = [results_row[a] for a in ['Mzams','Ni','E','R','K','Mix','S','t']]
     print(requested)
     S = requested[6]
     t = requested[7]
-    data_x_moved = x_data - t
-    x_plotting = np.linspace(-t, 200 - t, 2001)
+    x_plotting = np.linspace(0, 200, 2001)
     # Restrict x_plotting to the range of x_data for velocity
     #x_plotting_veloc = x_plotting[x_plotting <= x_data.max()] (עד הדאטא)
-    x_plotting_veloc = x_plotting[x_plotting <= 125]
+    x_plotting_veloc = x_plotting[x_plotting + t <= 125]
 
     y_fit_plotting = mcmc_snec.interp_yfit(requested, ranges_dict, fig_type, x_plotting)
-    y_fit_on_data_times = mcmc_snec.interp_yfit(requested, ranges_dict, fig_type, data_x_moved)
     if not isinstance(y_fit_plotting, str):
         if fig_type == 'lum':
             y_fit_plotting = y_fit_plotting * S
-            y_fit_on_data_times = y_fit_on_data_times * S
-            ax.plot(x_plotting, np.log10(y_fit_plotting), alpha=0.8, color='orange')
+            ax.plot(x_plotting + t, np.log10(y_fit_plotting), alpha=0.8, color='orange', label=results_text)
         elif fig_type == 'veloc':
             #ax.plot(x_plotting, y_fit_plotting, alpha=0.8, color='orange') #default color='purple'
             # Only plot the orange curve up to the end of the data
             y_fit_plotting_veloc = mcmc_snec.interp_yfit(requested, ranges_dict, fig_type, x_plotting_veloc)
-            ax.plot(x_plotting_veloc, y_fit_plotting_veloc, alpha=0.8, color='orange')
+            ax.plot(x_plotting_veloc + t, y_fit_plotting_veloc, alpha=0.8, color='orange', label=results_text)
         else:
             print('fig_type must be lum or veloc')
-        log_likeli.append(
-            mcmc_snec.calc_likelihood(data_x_moved, y_data, dy_data, y_fit_on_data_times, normalization=False))
+        data_dict = mcmc_snec.load_SN_data(fig_type, SN_name)
+
+        if fig_type == 'lum':
+            log_likeli.append(mcmc_snec.calc_lum_likelihood(
+                requested, data_dict, ranges_dict, normalization, LumThreshold
+            ))
+
+        elif fig_type == 'veloc':
+            log_likeli.append(mcmc_snec.calc_veloc_likelihood(
+                requested, data_dict, ranges_dict, normalization
+            ))
     log_likeli = np.mean(log_likeli)
-    #param_dict = dict(results_row.iloc[0])     #replaced this with: #sondos (ask noi to make sure)
-    param_dict = {column_name: value for column_name, value in results_row.items()}
-    results_text = result_text_from_dict(param_dict, ranges_dict)
-    handles, labels = plt.gca().get_legend_handles_labels()
-    SNemcee_fit_lengend = Line2D([0], [0], label=results_text, color='orange')
-    handles.extend([SNemcee_fit_lengend])
-    ax.legend(handles=handles, fontsize=12)
+    ax.legend(fontsize=12)
     output_dir = os.path.join('figures', 'martinez')
-    add_likelihood_to_file(SN_name+'_martinez', 'lum', log_likeli, output_dir)
+    add_likelihood_to_file(SN_name+'_martinez', fig_type, log_likeli, output_dir)
     return ax
 
 
@@ -144,8 +139,14 @@ def plot_lum_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax
     dy0 = data['dLum0']
     dy1 = data['dLum1']
     log_likeli = []
-    for i in range(n_walkers):
-        [Mzams, Ni, E, R, K, Mix, S, t] = sampler_df.iloc[i]
+    # Randomly select posterior samples for plotting.
+    plot_samples = sampler_df.sample(
+        n=min(n_walkers, len(sampler_df)),
+        random_state=42
+    )
+
+    for i in range(len(plot_samples)):
+        [Mzams, Ni, E, R, K, Mix, S, t] = plot_samples.iloc[i]
         requested = [Mzams, Ni, E, R, K, Mix, S, t]
         if mcmc_snec.theta_in_range(requested, ranges_dict):
             data_x_moved = data_x - t
@@ -154,26 +155,27 @@ def plot_lum_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax
                 max_x, temp_fit = mcmc_snec.temp_thresh_cutoff(requested[0:6], ranges_dict, data_x_moved)
                 data_tempthresh = data_tempthresh.loc[data_x_moved <= max_x]
                 data_x_moved = data_tempthresh['t_from_explosion'] - t
-                x_plotting = np.linspace(-t, max_x, int(1 + max_x * 10))
+                x_plotting = np.linspace(0, max_x, max(2, int(1 + max_x * 10)))
             else:
-                x_plotting = np.linspace(-t, 200-t, 2001)
+                x_plotting = np.linspace(0, 200, 2001)
             y_fit_plotting = mcmc_snec.interp_yfit(requested, ranges_dict, 'lum', x_plotting)
             y_fit_on_data_times = mcmc_snec.interp_yfit(requested, ranges_dict, 'lum', data_x_moved)
             if not isinstance(y_fit_plotting, str):
                 # multiply whole graph by scaling factor
                 y_fit_plotting = y_fit_plotting * S
                 y_fit_on_data_times = y_fit_on_data_times * S
-                ax.plot(x_plotting, np.log10(y_fit_plotting), alpha=0.1, color='purple')
+                ax.plot(x_plotting + t, np.log10(y_fit_plotting), alpha=0.1, color='purple')
                 log_likeli.append(mcmc_snec.calc_likelihood(data_x_moved, data_tempthresh['Lum'], data_tempthresh['dLum0'], y_fit_on_data_times, normalization))
     log_likeli = np.mean(log_likeli)
     if add_martinez:
-        ax = add_model_martinez(SN_name, ranges_dict, data_x, data_y, dy0, 'lum', ax)
-    data_dy0 = np.log10(data_y + dy0) - np.log10(data_y)
+        ax = add_model_martinez(SN_name, ranges_dict, data_x, data_y, dy0, 'lum', ax, normalization, LumThreshold)
+    # Convert luminosity uncertainties to logarithmic space.
+    data_dy0 = np.log10(data_y) - np.log10(data_y - dy0)
     data_dy1 = np.log10(data_y + dy1) - np.log10(data_y)
     ax.errorbar(data_x, np.log10(data_y), yerr=[data_dy0, data_dy1], marker='o', linestyle='None', color='k')
     param_dict = get_param_results_dict(sampler_df, ranges_dict)
     results_text = result_text_from_dict(param_dict, ranges_dict)
-    handles, labels = plt.gca().get_legend_handles_labels()
+    handles, labels = ax.get_legend_handles_labels()
     SNemcee_fit_lengend = Line2D([0], [0], label=results_text, color='purple')
     handles.extend([SNemcee_fit_lengend])
     ax.legend(handles=handles, fontsize=10)
@@ -191,8 +193,14 @@ def plot_veloc_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, 
     data_y = data['veloc']
     data_dy = data['dveloc']
     log_likeli = []
-    for i in range(n_walkers):
-        [Mzams, Ni, E, R, K, Mix, S, t] = sampler_df.iloc[i]
+    # Randomly select posterior samples for plotting.
+    plot_samples = sampler_df.sample(
+        n=min(n_walkers, len(sampler_df)),
+        random_state=42
+    )
+
+    for i in range(len(plot_samples)):
+        [Mzams, Ni, E, R, K, Mix, S, t] = plot_samples.iloc[i]
         requested = [Mzams, Ni, E, R, K, Mix, S, t]
         if mcmc_snec.theta_in_range(requested, ranges_dict):
             data_x_moved = data_x - t
@@ -201,15 +209,15 @@ def plot_veloc_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, 
             max_x, temp_fit = mcmc_snec.temp_thresh_cutoff(requested[0:6], ranges_dict, data_x_moved)
             data_tempthresh = data_tempthresh.loc[data_x_moved <= max_x]
             data_x_moved = data_tempthresh['t_from_explosion'] - t
-            x_plotting = np.linspace(-t, max_x, int(1 + max_x * 10))
+            x_plotting = np.linspace(0, max_x, max(2, int(1 + max_x * 10)))
             y_fit_plotting = mcmc_snec.interp_yfit(requested, ranges_dict, 'veloc', x_plotting)
             y_fit_on_data_times = mcmc_snec.interp_yfit(requested, ranges_dict, 'veloc', data_x_moved)
             if not isinstance(y_fit_plotting, str):
-                ax.plot(x_plotting, y_fit_plotting, alpha=0.1, color='purple')
+                ax.plot(x_plotting + t, y_fit_plotting, alpha=0.1, color='purple')
                 log_likeli.append(mcmc_snec.calc_likelihood(data_x_moved, data_tempthresh['veloc'], data_tempthresh['dveloc'], y_fit_on_data_times, normalization))
     log_likeli = np.mean(log_likeli)
     if add_martinez:
-        ax = add_model_martinez(SN_name, ranges_dict, data_x, data_y, data_dy, 'veloc', ax)
+        ax = add_model_martinez(SN_name, ranges_dict, data_x, data_y, data_dy, 'veloc', ax, normalization, LumThreshold)
     # real observations for the SN
     ax.errorbar(data_x, data_y, yerr=data_dy, marker='o', linestyle='None', color='k')
     ax.set_xlim(-2, 200)
@@ -222,38 +230,35 @@ def plot_mag_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax
     filters = list(data['filter'].unique())
     data_x = data['t_from_explosion']
     y_fit_plotting = {}
-    y_fit_on_data_times = {}
     log_likeli = []
 
     # Setting a uniform offset for each filter.
     offsets = {filt: 1.0 * i for i, filt in enumerate(filters)}
-    for i in range(n_walkers):
-        [Mzams, Ni, E, R, K, Mix, S, t] = sampler_df.iloc[i]
+    # Randomly select posterior samples for plotting.
+    plot_samples = sampler_df.sample(
+        n=min(n_walkers, len(sampler_df)),
+        random_state=42
+    )
+
+    for i in range(len(plot_samples)):
+        [Mzams, Ni, E, R, K, Mix, S, t] = plot_samples.iloc[i]
         requested = [Mzams, Ni, E, R, K, Mix, S, t]
         if mcmc_snec.theta_in_range(requested, ranges_dict):
             data_x_moved = data_x - t
-            data_tempthresh = copy.deepcopy(data)
             # always truncate by temp thresh for mag
             max_x, temp_fit = mcmc_snec.temp_thresh_cutoff(requested[0:6], ranges_dict, data_x_moved)
-            data_tempthresh = data_tempthresh.loc[data_x_moved <= max_x]
-            x_plotting = np.linspace(-t, max_x, int(1 + max_x * 10))
+            x_plotting = np.linspace(0, max_x, max(2, int(1 + max_x * 10)))
             #x_plotting = np.linspace(-t, 200 - t, 2001)
             for filt in filters:
                 offset = offsets[filt]
-                data_filt = data_tempthresh.loc[data_tempthresh['filter'] == filt]
-                data_x_filt_moved = data_filt['t_from_explosion'] - t
-                data_y_filt = data_filt['abs_mag']
-                data_dy_filt = data_filt['dmag']
                 y_fit_plotting[filt] = mcmc_snec.interp_yfit(requested, ranges_dict, 'mag', x_plotting, filt)
-                y_fit_on_data_times[filt] = mcmc_snec.interp_yfit(requested, ranges_dict, 'mag', data_x_filt_moved, filt)
                 # multiply whole graph by scaling factor
                 if not isinstance(y_fit_plotting[filt], str):
                     y_fit_plotting[filt] = y_fit_plotting[filt] - 2.5*np.log10(S)
-                    y_fit_on_data_times[filt] = y_fit_on_data_times[filt] - 2.5*np.log10(S)
-                    ax.plot(x_plotting, y_fit_plotting[filt] + offset, color=colors[filt], alpha=0.1)
-                    log_likeli.append(mcmc_snec.calc_likelihood(
-                        data_x_filt_moved, data_y_filt, data_dy_filt, y_fit_on_data_times[filt], normalization
-                    ))
+                    ax.plot(x_plotting + t, y_fit_plotting[filt] + offset, color=colors[filt], alpha=0.1)
+            log_likeli.append(mcmc_snec.calc_mag_likelihood(
+                requested, data_dict, ranges_dict, normalization
+            ))
 
     log_likeli = np.mean(log_likeli)
     # log_likeli = np.sum(log_likeli)
@@ -261,7 +266,7 @@ def plot_mag_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax
         offset = offsets[filt]
         data_filt = data.loc[data['filter'] == filt]
         data_x = data_filt['t_from_explosion']
-        data_y = data_filt['abs_mag'] - 2.5 * np.log10(S) + offset
+        data_y = data_filt['abs_mag'] + offset
         data_dy = data_filt['dmag']
 
         label = f'{filt} + {offset:.1f}' if offset != 0 else filt
@@ -373,25 +378,6 @@ def overlay_corner_plot(result_paths_list, output_dir, name_list, filename):
     )
      #f_corner = corner.corner(sampler_chain_flat, labels=labels, range=corner_range)
      #f_corner.savefig(os.path.join(output_dir, 'corner_plot.png'))
-
-
-def string_to_bool(mystr):
-    if mystr == 'False':
-        return False
-    else:
-        return True
-
-
-def get_each_walker_result(sampler_chain, ranges_dict, step):
-    params = list(ranges_dict.keys())
-    dict = {}
-    for i in range(len(params)):
-        last_results = sampler_chain[:, step:, i]
-        avg = np.mean(last_results)
-        sigma_lower, sigma_upper = np.percentile(last_results, [16, 84])
-        dict[params[i]] = avg
-        dict[params[i]+'_lower'] = avg - sigma_lower
-        dict[params[i] + '_upper'] = sigma_upper - avg
 
 def chain_plots(result_path, output_dir, first_stage_steps=None):
     # (result_paths_list, output_dir, name_list, filename):
