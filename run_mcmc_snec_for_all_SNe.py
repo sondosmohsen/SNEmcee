@@ -52,7 +52,7 @@ the output directory. Output 3.5es include:
 1) Corner plot of posterior distributions for each parameter (all walkers, and steps after burn-in)        # TODO add this to the code
 2) Fits of final models to the input observation SNEC_models for that SN (all walkers, and steps after burn-in)        # TODO add this to the code
 3) Chain plots for each parameter        # TODO add this to the code
-4) Flat_sampler.csv: MCMC sampler output table - a 2D table, where columns are the parameters, and rows are walkers and steps (by the hierarchy of: steps, and within them walkers)
+4) Flat_sampler.csv: MCMC sampler output table - a 2D table, where columns are the parameters, and rows are walkers and steps (by the hierarchy of: walkers, and within them steps)
 5) final_results.csv: Summary statistics for the final posterior distributions for each parameter: mean, 16% percentile and 84% percentile.
 6) run_parameters.csv: Record of the input arguments used in that run
 '''
@@ -85,10 +85,9 @@ def loopy_snec_mcmc(SN_name, n_steps, burn_in, n_walkers, output_dir, parameter_
         sampler_chain = sampler.chain
         # The parameters R and K are not relevant for these cases, so they are filled with zeros by default.
         sampler_chain = np.insert(sampler_chain, 3, np.zeros((2, 1, 1)), axis=2)
-    # make flat (2D) chain matrix
-    s = list(sampler_chain.shape[1:])
-    s[0] = np.prod(sampler_chain.shape[:2])
-    sampler_chain_flat = sampler_chain.reshape(s)
+    # Flatten the chain in walker-major order.
+    sampler_chain_flat = sampler_chain.reshape(
+        -1, sampler_chain.shape[2])
 
     # remove burn-in steps from each walker before flattening
     flat_sampler_no_burnin = sampler_chain[:, burn_in:, :].reshape(
@@ -133,7 +132,11 @@ def loopy_snec_mcmc(SN_name, n_steps, burn_in, n_walkers, output_dir, parameter_
         #sampler_chain_flat = np.concatenate((sampler_chain_flat, sampler_second_step.get_chain(flat=True)), axis=0)
         #final_step = 2 * n_steps - 1
         sampler_chain = sampler_second_step.chain
-        sampler_chain_flat = sampler_second_step.get_chain(flat=True)
+
+        # Flatten the chain in walker-major order, consistently across all fitting modes.
+        sampler_chain_flat = sampler_chain.reshape(
+            -1, sampler_chain.shape[2])
+
         final_step = n_steps - 1
 
     #mcmc_snec.chain_plots(sampler_chain, parameter_ranges, res_dir, burn_in)
