@@ -333,21 +333,23 @@ def S_prior(SN_name):
     return S_range, sigma_S
 
 
-def save_param_results(sampler_chain, ranges_dict, step, res_dir):
+def save_param_results(sampler_chain, ranges_dict, burn_in, res_dir):
+    if not 0 <= burn_in < sampler_chain.shape[1]:
+        raise ValueError("Invalid burn-in value.")
     params = list(ranges_dict.keys())
-    dict = {}
+    results = {}
     for i, param in enumerate(params):
-        last_results = sampler_chain[:, step:, i]
-        avg = np.mean(last_results)
-        sigma_lower, sigma_upper = np.percentile(last_results, [16, 84])
-        dict[param] = avg
-        dict[param +'_lower'] = avg - sigma_lower
-        dict[param + '_upper'] = sigma_upper - avg
-    with open(os.path.join(res_dir, 'final_results.csv'), 'w') as f:  # Just use 'w' mode in 3.x
-        w = csv.DictWriter(f, dict.keys())
+        posterior_samples = sampler_chain[:, burn_in:, i]
+        avg = np.mean(posterior_samples)
+        p16, p84 = np.percentile(posterior_samples, [16, 84])
+        results[param] = avg
+        results[param + '_lower'] = avg - p16
+        results[param + '_upper'] = p84 - avg
+    with open(os.path.join(res_dir, 'final_results.csv'), 'w') as f:
+        w = csv.DictWriter(f, results.keys())
         w.writeheader()
-        w.writerow(dict)
-    return dict
+        w.writerow(results)
+    return results
 
 
 def write_params_file(parameter_ranges, SN_name, n_walkers, n_steps, csm, LumThreshold, normalization, burn_in, time_now, output_dir):

@@ -1,12 +1,9 @@
 '''
-
-a
 This script runs the mcmc_snec code based on the user-provided arguments:
 Supernova (SN) name
 number  of steps
 number of walkers
 output directory (usually would be the date)
-by default, number of burn-in steps is 40% of total step number
 '''
 
 import numpy as np
@@ -29,17 +26,17 @@ E_final_range = [0.1, 0.3, 0.5, 0.9, 1.3, 1.7]  # Explosion energy (foe=10^51 er
 Mix_range = [2.0, 8.0]  # Ni mixing (solar mass)
 R_range = [0, 500, 1000, 2000]  # CSM thickness ΔR_CSM = R_ext - R_star (solar radii)
 K_range = [0, 10, 30, 60]  # CSM density
-t_range = [-5, 2]  # time shift from assumed day of explosion (days) t_range = [-5, 2]
+t_range = [-5, 2]  # Time shift relative to the assumed explosion epoch (days)
 parameter_ranges = {'Mzams': Mzams_range, 'Ni': Ni_range, 'E': E_final_range,
                     'R': R_range , 'K': K_range, 'Mix': Mix_range, 'S': [], 't': t_range}
 '''
 The function loopy_snec_mcmc imports the SNEC_models for the SN, and then runs
 mcmc_snec.py with the user-provided arguments: SN, step number, walker number 
-as well as the run-type arguments determined by the main funciton:
+as well as the run-type arguments determined by the main function:
 *run_type: 'lum', 'veloc', 'mag', 'lum-veloc', 'mag-veloc', 'lum-mag', 'combined'
 [which observations are used to calculate the fitting score in the likelihood function]
-*csm: with, without, twostep, twostep_carryover
-*LumThresh: True or False
+*csm: with, without, twostep, twostep-carryover
+*LumThreshold: True or False
 *normalization: True or False
 *nonuniform_priors: dictionary with keys being parameter names, and their values 
 being more dictionaries with gaussian or polynomial distribution parameters. 
@@ -47,14 +44,11 @@ For example:
 {'S': {'gaussian': {'mu': 1.0, 'sigma': sigma_S}}}
 {'E': {'polynomial': np.poly1d(np.polyfit()) output}
 
-The function outputs the MCMC SN_data, figures and running parameters used to
-the output directory. Output 3.5es include:
-1) Corner plot of posterior distributions for each parameter (all walkers, and steps after burn-in)        # TODO add this to the code
-2) Fits of final models to the input observation SNEC_models for that SN (all walkers, and steps after burn-in)        # TODO add this to the code
-3) Chain plots for each parameter        # TODO add this to the code
-4) Flat_sampler.csv: MCMC sampler output table - a 2D table, where columns are the parameters, and rows are walkers and steps (by the hierarchy of: walkers, and within them steps)
-5) final_results.csv: Summary statistics for the final posterior distributions for each parameter: mean, 16% percentile and 84% percentile.
-6) run_parameters.csv: Record of the input arguments used in that run
+The function saves the following files in the output directory:
+1) flat_sampler.csv: Full MCMC chain, including burn-in, stored in walker-major order.
+2) final_results.csv: Posterior means and uncertainties based on the 16th and 84th percentiles, calculated using all samples after burn-in.
+3) run_parameters.csv: Record of the parameters and settings used in the MCMC run.
+For two-step fitting, the final chain and posterior statistics are taken from the second stage only.
 '''
 
 def make_res_dir(SN_name, run_type, csm, normalization, LumThreshold, output_dir, n_steps):
@@ -68,13 +62,9 @@ def make_res_dir(SN_name, run_type, csm, normalization, LumThreshold, output_dir
 def loopy_snec_mcmc(SN_name, n_steps, burn_in, n_walkers, output_dir, parameter_ranges, run_type, csm, LumThreshold, normalization, nonuniform_priors):
     res_dir = make_res_dir(SN_name, run_type, csm, normalization, LumThreshold, output_dir, n_steps)
     S_range, sigma_S = mcmc_snec.S_prior(SN_name)
-    SN_data_all = mcmc_snec.load_SN_data(run_type, SN_name)   #(sondos added this SN_data_all)
     parameter_ranges['S'] = S_range
     if nonuniform_priors is not None:
         nonuniform_priors = {'S': {'gaussian': {'mu': 1.0, 'sigma': sigma_S}}}
-    '''
-    # running code #
-    '''
     if csm == 'with':
         sampler = mcmc_snec.emcee_fit_params(SN_name, res_dir, n_walkers, n_steps, burn_in,
                                                                       parameter_ranges, run_type, True, LumThreshold, normalization, nonuniform_priors)
@@ -92,10 +82,6 @@ def loopy_snec_mcmc(SN_name, n_steps, burn_in, n_walkers, output_dir, parameter_
     # remove burn-in steps from each walker before flattening
     flat_sampler_no_burnin = sampler_chain[:, burn_in:, :].reshape(
         -1, sampler_chain.shape[2])
-    # make flat chain without the burn-in steps
-    #flat_sampler_no_burnin = sampler_chain_flat[n_walkers * burn_in:, :]
-    final_step = n_steps - 1  # Python uses zero-based indexing, so the last step is n_steps - 1 (if it 500 steps, we will have: 0,1,.....499)
-
 
     if csm == 'twostep' or csm == 'twostep-carryover':
         # make a flat chain matrix as dataframe with column headers
@@ -111,8 +97,8 @@ def loopy_snec_mcmc(SN_name, n_steps, burn_in, n_walkers, output_dir, parameter_
         last_walkers_noCSM[:, 4] = np.random.rand(n_walkers) * \
                                       (parameter_ranges['K'][-1] - parameter_ranges['K'][0]) + \
                                       parameter_ranges['K'][0]
-        # if we're doing carryover of the non-CSM results as priors to the second stage, extract their ditributions
-        # in the last step and set as priors
+        # For prior carryover, use the posterior distributions
+        # from the first stage after discarding burn-in.
         if csm == 'twostep':
             # Preserve the priors used in the first fitting stage.
             pass
@@ -124,35 +110,23 @@ def loopy_snec_mcmc(SN_name, n_steps, burn_in, n_walkers, output_dir, parameter_
 
         # run the mcmc again, with walkers starting from their positions at the end of the first stage, and with or
         # without carryover as priors
-        sampler_second_step = mcmc_snec.emcee_fit_params(SN_name, res_dir, n_walkers, n_steps, burn_in, parameter_ranges, #SN_data_all #(sondos added this SN_data_all)
+        sampler_second_step = mcmc_snec.emcee_fit_params(SN_name, res_dir, n_walkers, n_steps, burn_in, parameter_ranges,
                                                                                   run_type, True, LumThreshold, normalization, nonuniform_priors,
                                                                                   init_guesses=last_walkers_noCSM)
-        # concatenate the second stage sampler to the first one
-        #sampler_chain = np.concatenate((sampler_chain, sampler_second_step.chain), axis=1)
-        #sampler_chain_flat = np.concatenate((sampler_chain_flat, sampler_second_step.get_chain(flat=True)), axis=0)
-        #final_step = 2 * n_steps - 1
+        # Retain only the second-stage chain for the final posterior.
         sampler_chain = sampler_second_step.chain
 
         # Flatten the chain in walker-major order, consistently across all fitting modes.
         sampler_chain_flat = sampler_chain.reshape(
             -1, sampler_chain.shape[2])
 
-        final_step = n_steps - 1
-
-    #mcmc_snec.chain_plots(sampler_chain, parameter_ranges, res_dir, burn_in)
-    #mcmc_snec.corner_plot(flat_sampler_no_burnin, parameter_ranges, res_dir)
-    #mcmc_snec.plot_fit_with_data(sampler_chain,SN_data_all, parameter_ranges,
-    #                             run_type, res_dir, SN_name, 0, LumThreshold, normalization)
-    #mcmc_snec.plot_fit_with_data(sampler_chain,SN_data_all,parameter_ranges,
-    #                             run_type, res_dir, SN_name, final_step, LumThreshold, normalization)
-    mcmc_snec.save_param_results(sampler_chain, parameter_ranges, final_step, res_dir)
+    mcmc_snec.save_param_results(sampler_chain, parameter_ranges, burn_in, res_dir)
     np.savetxt(os.path.join(res_dir, 'flat_sampler.csv'), sampler_chain_flat, delimiter=",")
 
-    print(sampler.chain.shape)
+    print("Final sampler chain shape:", sampler_chain.shape)
 
 '''
-Script can be run by calling run_mcmc_snec_for_all_SNe.py with user-provided
-arguments: SN name, number of steps, number of steps and name for output directory) 
+Run this script with command-line arguments specifying the SN name, fitting type, number of steps, burn-in, number of walkers, output directory, and fitting settings.
 '''
 
 def main(argv):
