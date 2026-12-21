@@ -330,7 +330,7 @@ def S_prior(SN_name):
     distance = float(distances.loc[distances['SN_name'] == SN_name]['distance'].item())
     distance_err = float(distances.loc[distances['SN_name'] == SN_name]['distance_err'].item())
     sigma_S = 2 * distance_err / distance
-    S_range = [1.0 - 3 * sigma_S, 1.0 + 3 * sigma_S]
+    S_range = [max(1e-6,1.-3*sigma_S),1.+3*sigma_S]
     return S_range, sigma_S
 
 
