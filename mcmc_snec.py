@@ -294,16 +294,17 @@ def log_posterior(theta, data, ranges_dict, fitting_type, csm, LumThreshold, nor
 
 def initial_guesses(ranges_dict, n_walkers, csm):
     guesses = []
-    if csm:
-        for param in list(ranges_dict.keys()):
-            guesses.append(np.random.rand(n_walkers) *
-                           (ranges_dict[param][-1] - ranges_dict[param][0]) + ranges_dict[param][0])
-    else:
-        for param in list(ranges_dict.keys()):
-            if param != 'R' and param != 'K':
-                guesses.append(np.random.rand(n_walkers) *
-                               (ranges_dict[param][-1] - ranges_dict[param][0]) + ranges_dict[param][0])
-    return np.array(guesses).T
+    params = list(ranges_dict.keys())
+    if not csm:
+        params = [param for param in params if param not in ['R', 'K']]
+    while len(guesses) < n_walkers:
+        guess = np.array([np.random.rand() *
+                          (ranges_dict[param][-1] - ranges_dict[param][0]) + ranges_dict[param][0]
+                          for param in params])
+        theta = guess if csm else np.insert(guess, 3, [0., 0.])
+        if theta_in_range(theta, ranges_dict):
+            guesses.append(guess)
+    return np.array(guesses)
 
 
 def load_SN_data(run_type, SN_name):
