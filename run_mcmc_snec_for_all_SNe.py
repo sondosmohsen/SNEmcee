@@ -33,16 +33,15 @@ parameter_ranges = {'Mzams': Mzams_range, 'Ni': Ni_range, 'E': E_final_range,
 The function loopy_snec_mcmc imports the SNEC_models for the SN, and then runs
 mcmc_snec.py with the user-provided arguments: SN, step number, walker number 
 as well as the run-type arguments determined by the main function:
-*run_type: 'lum', 'veloc', 'mag', 'lum-veloc', 'mag-veloc', 'lum-mag', 'combined'
+*run_type: 'lum', 'veloc', 'mag', 'lum-veloc', 'mag-veloc', 'lum-mag', 'lum-veloc-mag'
 [which observations are used to calculate the fitting score in the likelihood function]
 *csm: with, without, twostep, twostep-carryover
 *LumThreshold: True or False
 *normalization: True or False
-*nonuniform_priors: dictionary with keys being parameter names, and their values 
-being more dictionaries with gaussian or polynomial distribution parameters. 
-For example:
-{'S': {'gaussian': {'mu': 1.0, 'sigma': sigma_S}}}
-{'E': {'polynomial': np.poly1d(np.polyfit()) output}
+*nonuniform_priors: Initially True or None.
+True enables a Gaussian prior for S, while None uses uniform priors.
+For twostep-carryover, polynomial priors are constructed from
+the first-stage posterior distributions of Mzams, Ni, E, Mix, S, and t.
 
 The function saves the following files in the output directory:
 1) flat_sampler.csv: Full MCMC chain, including burn-in, stored in walker-major order.
@@ -140,10 +139,10 @@ def main(argv):
     normalization = False
     LumThreshold = False
     nonuniform_priors = None
-    arg_help = '{0} -S <SN name> -f <type of figure> -s <number of steps> -b <burn-in steps> -w <number of walkers> -o <output directory> -c <csm> -n <normalization> -l <luminosity threshold> -p <nonuniform priors>\n'\
+    arg_help = '{0} -S <SN name> -t <fitting type> -s <number of steps> -b <burn-in steps> -w <number of walkers> -o <output directory> -c <csm> -n <normalization> -l <luminosity threshold> -p <nonuniform priors>\n'\
                '\nargs:\n' \
                '-S SN name [required. for example: SN2017eaw]\n'\
-               '-t fitting_type = lum, veloc, mag, lum-veloc, mag-veloc, lum-mag, lum-veloc-mag, combined [default: lum] \n' \
+               '-t fitting_type = lum, veloc, mag, lum-veloc, mag-veloc, lum-mag, lum-veloc-mag [default: lum] \n' \
                '-s number of steps = <int> [default: 500]\n'\
                '-b burn-in steps = <int> [default: 300]\n'\
                '-w number of walkers = <int> [default: 30]\n' \
@@ -151,13 +150,13 @@ def main(argv):
                '-c csm = with, without, twostep, twostep-carryover [default: with] \n' \
                '-n normalization = True, False [default: False] \n' \
                '-l luminosity_threshold = True, False [default: False] \n'\
-               '-p nonuniform_priors = None, <dictionary> [default: None] \n' \
+               '-p nonuniform_priors = True, False (Gaussian prior for S) [default: False] \n' \
                ''.format(argv[0])
 
     try:
-        opts, args = getopt.getopt(argv[1:], "hS:t:s:b:w:o:c:n:l:p:", ["help", "SN=", 'fitting_type='
+        opts, args = getopt.getopt(argv[1:], "hS:t:s:b:w:o:c:n:l:p:", ["help", "SN_name=", 'fitting_type=',
                                                                      "steps=", "burn_in=", "walkers=", "output_dir=",
-                                                                     "csm=", "normalization=", "luminosity threshold=",
+                                                                     "csm=", "normalization=", "luminosity_threshold=",
                                                                      "nonuniform_priors="])
     except:
         print(arg_help)
@@ -181,11 +180,41 @@ def main(argv):
         elif opt in ("-c", "--csm"):
             csm = arg
         elif opt in ("-n", "--normalization"):
+            if arg.lower() not in ("true", "false"):
+                raise ValueError("Normalization must be True or False.")
             normalization = arg.lower() == "true"
         elif opt in ("-l", "--luminosity_threshold"):
+            if arg.lower() not in ("true", "false"):
+                raise ValueError("Luminosity threshold must be True or False.")
             LumThreshold = arg.lower() == "true"
         elif opt in ("-p", "--nonuniform_priors"):
-            nonuniform_priors = arg
+            if arg.lower() not in ("true", "false"):
+                raise ValueError("Nonuniform priors must be True or False.")
+
+            nonuniform_priors = True if arg.lower() == "true" else None
+
+    if not SN_name:
+        raise ValueError("SN name is required. Use -S or --SN_name.")
+
+    if not 0 <= burn_in < n_steps:
+        raise ValueError("burn_in must be non-negative and smaller than n_steps.")
+
+    valid_fitting_types = ['lum', 'veloc', 'mag', 'lum-veloc', 'mag-veloc', 'lum-mag', 'lum-veloc-mag']
+
+    if fitting_type not in valid_fitting_types:
+        raise ValueError(f"Invalid fitting type: {fitting_type}")
+
+    valid_csm_types = ['with', 'without', 'twostep', 'twostep-carryover']
+
+    if csm not in valid_csm_types:
+        raise ValueError(f"Invalid CSM type: {csm}")
+
+    n_params = 6 if csm == 'without' else 8
+
+    if n_walkers < 2 * n_params:
+        raise ValueError(
+            f"At least {2 * n_params} walkers are required."
+        )
 
     print('SN name:', SN_name)
     print('fitting type:', fitting_type)
@@ -203,8 +232,6 @@ def main(argv):
                     LumThreshold,
                     normalization,
                     nonuniform_priors)
-
-
 
 if __name__ == "__main__":
     main(sys.argv)
