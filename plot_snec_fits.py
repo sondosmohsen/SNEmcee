@@ -38,7 +38,7 @@ def import_ranges(list, run_params):
             ranges.append(content)
     ranges_dict = {'Mzams': ranges[0], 'Ni': ranges[1], 'E': ranges[2],
                    'R': ranges[3], 'K': ranges[4], 'Mix': ranges[5],
-                   'S': ranges[6], 'T': ranges[7]}
+                   'S': ranges[6], 't': ranges[7]}
     return ranges_dict
 
 
@@ -97,7 +97,7 @@ def add_model_martinez(SN_name, ranges_dict, x_data, y_data, dy_data, fig_type, 
     results_row = martinez_df.loc[martinez_df['SN'] == SN_name]
     results_row = results_row.iloc[0]
     log_likeli = []
-    requested = [results_row[a] for a in ['Mzams','Ni','E','R','K','Mix','S','T']]
+    requested = [results_row[a] for a in ['Mzams','Ni','E','R','K','Mix','S','t']]
     print(requested)
     S = requested[6]
     t = requested[7]
@@ -145,18 +145,18 @@ def plot_lum_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax
     dy1 = data['dLum1']
     log_likeli = []
     for i in range(n_walkers):
-        [Mzams, Ni, E, R, K, Mix, S, T] = sampler_df.iloc[i]
-        requested = [Mzams, Ni, E, R, K, Mix, S, T]
+        [Mzams, Ni, E, R, K, Mix, S, t] = sampler_df.iloc[i]
+        requested = [Mzams, Ni, E, R, K, Mix, S, t]
         if mcmc_snec.theta_in_range(requested, ranges_dict):
-            data_x_moved = data_x - T
+            data_x_moved = data_x - t
             data_tempthresh = copy.deepcopy(data)
             if LumThreshold:
                 max_x, temp_fit = mcmc_snec.temp_thresh_cutoff(requested[0:6], ranges_dict, data_x_moved)
                 data_tempthresh = data_tempthresh.loc[data_x_moved <= max_x]
-                data_x_moved = data_tempthresh['t_from_discovery'] - T
-                x_plotting = np.linspace(-T, max_x, int(1 + max_x * 10))
+                data_x_moved = data_tempthresh['t_from_discovery'] - t
+                x_plotting = np.linspace(-t, max_x, int(1 + max_x * 10))
             else:
-                x_plotting = np.linspace(-T, 200-T, 2001)
+                x_plotting = np.linspace(-t, 200-t, 2001)
             y_fit_plotting = mcmc_snec.interp_yfit(requested, ranges_dict, 'lum', x_plotting)
             y_fit_on_data_times = mcmc_snec.interp_yfit(requested, ranges_dict, 'lum', data_x_moved)
             if not isinstance(y_fit_plotting, str):
@@ -192,16 +192,16 @@ def plot_veloc_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, 
     data_dy = data['dveloc']
     log_likeli = []
     for i in range(n_walkers):
-        [Mzams, Ni, E, R, K, Mix, S, T] = sampler_df.iloc[i]
-        requested = [Mzams, Ni, E, R, K, Mix, S, T]
+        [Mzams, Ni, E, R, K, Mix, S, t] = sampler_df.iloc[i]
+        requested = [Mzams, Ni, E, R, K, Mix, S, t]
         if mcmc_snec.theta_in_range(requested, ranges_dict):
-            data_x_moved = data_x - T
+            data_x_moved = data_x - t
             data_tempthresh = copy.deepcopy(data)
             # always truncate by temp thresh for veloc
             max_x, temp_fit = mcmc_snec.temp_thresh_cutoff(requested[0:6], ranges_dict, data_x_moved)
             data_tempthresh = data_tempthresh.loc[data_x_moved <= max_x]
-            data_x_moved = data_tempthresh['t_from_discovery'] - T
-            x_plotting = np.linspace(-T, max_x, int(1 + max_x * 10))
+            data_x_moved = data_tempthresh['t_from_discovery'] - t
+            x_plotting = np.linspace(-t, max_x, int(1 + max_x * 10))
             y_fit_plotting = mcmc_snec.interp_yfit(requested, ranges_dict, 'veloc', x_plotting)
             y_fit_on_data_times = mcmc_snec.interp_yfit(requested, ranges_dict, 'veloc', data_x_moved)
             if not isinstance(y_fit_plotting, str):
@@ -228,20 +228,20 @@ def plot_mag_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax
     # Setting a uniform offset for each filter.
     offsets = {filt: 1.0 * i for i, filt in enumerate(filters)}
     for i in range(n_walkers):
-        [Mzams, Ni, E, R, K, Mix, S, T] = sampler_df.iloc[i]
-        requested = [Mzams, Ni, E, R, K, Mix, S, T]
+        [Mzams, Ni, E, R, K, Mix, S, t] = sampler_df.iloc[i]
+        requested = [Mzams, Ni, E, R, K, Mix, S, t]
         if mcmc_snec.theta_in_range(requested, ranges_dict):
-            data_x_moved = data_x - T
+            data_x_moved = data_x - t
             data_tempthresh = copy.deepcopy(data)
             # always truncate by temp thresh for mag
             max_x, temp_fit = mcmc_snec.temp_thresh_cutoff(requested[0:6], ranges_dict, data_x_moved)
             data_tempthresh = data_tempthresh.loc[data_x_moved <= max_x]
-            x_plotting = np.linspace(-T, max_x, int(1 + max_x * 10))
-            #x_plotting = np.linspace(-T, 200 - T, 2001)
+            x_plotting = np.linspace(-t, max_x, int(1 + max_x * 10))
+            #x_plotting = np.linspace(-t, 200 - t, 2001)
             for filt in filters:
                 offset = offsets[filt]
                 data_filt = data_tempthresh.loc[data_tempthresh['filter'] == filt]
-                data_x_filt_moved = data_filt['t_from_discovery'] - T
+                data_x_filt_moved = data_filt['t_from_discovery'] - t
                 data_y_filt = data_filt['abs_mag']
                 data_dy_filt = data_filt['dmag']
                 y_fit_plotting[filt] = mcmc_snec.interp_yfit(requested, ranges_dict, 'mag', x_plotting, filt)
@@ -322,7 +322,9 @@ def overlay_corner_plot(result_paths_list, output_dir, name_list, filename):
         name_list,
         corner_range,
         labels,
-        output_dir, filename)
+        output_dir,
+        filename
+    )
      #f_corner = corner.corner(sampler_chain_flat, labels=labels, range=corner_range)
      #f_corner.savefig(os.path.join(output_dir, 'corner_plot.png'))
 
