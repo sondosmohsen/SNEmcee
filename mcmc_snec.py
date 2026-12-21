@@ -133,10 +133,10 @@ def temp_thresh_cutoff(requested_theta, ranges_dict, data_x):
     temp_fit = interp_yfit(requested_theta, ranges_dict, 'temp', data_x)
     max_x = 0
     if not isinstance(temp_fit, str):
-        if len(temp_fit[temp_fit >= T_thresh]) > 0:
-            min_temp_above_Tthresh = np.min(temp_fit[temp_fit >= T_thresh])
-            x_out = data_x[temp_fit > min_temp_above_Tthresh]
-            max_x = np.max(x_out)
+        valid = temp_fit >= T_thresh
+
+        if np.any(valid):
+            max_x = np.max(data_x[valid])
     return max_x, temp_fit
 
 
