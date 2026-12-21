@@ -238,9 +238,13 @@ Summary statistics for each parameter calculated from all walkers and all MCMC s
 
 Record of the input arguments used in that run, including the `chain_order` field, which specifies the storage order of the MCMC samples.
 
-### `log_likelihoods.csv`
+### `log_posteriors.csv`
 
-Log-posterior values from the MCMC sampler, including burn-in steps and excluding non-finite values. For two-stage fits, only the values from the second stage are saved.
+Log-posterior values from the MCMC sampler, including burn-in steps, stored in the same walker-major order as `flat_sampler.csv`.
+
+Each row corresponds to the same sample in `flat_sampler.csv`. Non-finite values are retained to preserve row alignment.
+
+For two-stage fits, only the values from the second stage are saved.
 
 For `twostep-carryover` fits, figures showing the first-stage parameter distributions and their polynomial approximations are also saved.
 

@@ -47,7 +47,8 @@ The function saves the following files in the output directory:
 1) flat_sampler.csv: Full MCMC chain, including burn-in, stored in walker-major order.
 2) final_results.csv: Posterior means and uncertainties based on the 16th and 84th percentiles, calculated using all samples after burn-in.
 3) run_parameters.csv: Record of the parameters and settings used in the MCMC run.
-For two-step fitting, the final chain and posterior statistics are taken from the second stage only.
+4) log_posteriors.csv: Log-posterior values for all MCMC samples, including burn-in, stored in the same walker-major order as flat_sampler.csv.
+For two-step fitting, the final chain, log-posterior values, and posterior statistics are taken from the second stage only.
 '''
 
 def make_res_dir(SN_name, run_type, csm, normalization, LumThreshold, output_dir, n_steps):

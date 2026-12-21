@@ -450,13 +450,11 @@ def emcee_fit_params(SN_name, res_dir, n_walkers, n_steps, burn_in, ranges_dict,
     sampler = emcee.EnsembleSampler(n_walkers, n_params, log_posterior,
                                     args=[data, ranges_dict, fitting_type, csm, LumThreshold, normalization, nonuniform_priors])
     sampler.run_mcmc(init_guesses, n_steps)
-    log_likelihoods = sampler.get_log_prob(flat=True)
-    df = pd.DataFrame(log_likelihoods, columns=["log_likelihood"])
-    # Remove rows with invalid values (inf, -inf, NaN)
-    df_clean = df.replace([np.inf, -np.inf], np.nan).dropna()
-    output_file = os.path.join(res_dir, "log_likelihoods.csv")
-    # Save DataFrame to CSV
-    df_clean.to_csv(output_file, index=False)
+    # Save log-posterior values in walker-major order
+    log_posteriors = sampler.get_log_prob().T.flatten()
+    df = pd.DataFrame(log_posteriors, columns=["log_posterior"])
+    output_file = os.path.join(res_dir, "log_posteriors.csv")
+    df.to_csv(output_file, index=False)
     return sampler
 
 
