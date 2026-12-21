@@ -196,7 +196,7 @@ Only six parameters are fitted, with `R` and `K` fixed to zero.
 
 ### Two-step fitting (`twostep`)
 
-The fitting is performed in two stages. In the first stage, the models are fitted without CSM. In the second stage, CSM is included, using the final walker positions from the first stage as initial guesses for the six non-CSM parameters. The CSM parameters are initialized randomly within their allowed ranges.
+The fitting is performed in two stages. In the first stage, the models are fitted without CSM. In the second stage, CSM is included, using the final walker positions from the first stage as initial guesses for the six non-CSM parameters. The CSM parameters are initialized randomly within their allowed ranges. The same prior distributions are used in both fitting stages.
 
 ### Two-step fitting with prior carryover (`twostep-carryover`)
 

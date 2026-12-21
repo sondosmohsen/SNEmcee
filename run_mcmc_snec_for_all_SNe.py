@@ -115,7 +115,8 @@ def loopy_snec_mcmc(SN_name, n_steps, burn_in, n_walkers, output_dir, parameter_
         # if we're doing carryover of the non-CSM results as priors to the second stage, extract their ditributions
         # in the last step and set as priors
         if csm == 'twostep':
-            nonuniform_priors = None
+            # Preserve the priors used in the first fitting stage.
+            pass
         elif csm == 'twostep-carryover':
             nonuniform_priors = {}
             for param in ['Mzams', 'Ni', 'E', 'Mix', 'S', 't']:
@@ -164,7 +165,7 @@ def main(argv):
     nonuniform_priors = None
     arg_help = '{0} -S <SN name> -f <type of figure> -s <number of steps> -b <burn-in steps> -w <number of walkers> -o <output directory> -c <csm> -n <normalization> -l <luminosity threshold> -p <nonuniform priors>\n'\
                '\nargs:\n' \
-               '-S SN name [required. for example: SN2020bij]\n'\
+               '-S SN name [required. for example: SN2017eaw]\n'\
                '-t fitting_type = lum, veloc, mag, lum-veloc, mag-veloc, lum-mag, lum-veloc-mag, combined [default: lum] \n' \
                '-s number of steps = <int> [default: 500]\n'\
                '-b burn-in steps = <int> [default: 300]\n'\
