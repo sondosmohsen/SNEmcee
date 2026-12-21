@@ -216,7 +216,7 @@ Output files will include:
 
 ### `flat_sampler.csv`
 
-MCMC sampler output table - a 2D table, where columns are the parameters, and rows are walkers and steps (including burn-in steps).
+MCMC sampler output table - a 2D table, where columns are the parameters, and rows are stored in walker-major order (all steps of each walker consecutively), including burn-in steps.
 
 The columns are ordered as follows:
 
@@ -236,7 +236,7 @@ Summary statistics for each parameter calculated from all walkers at the final M
 
 ### `run_parameters.csv`
 
-Record of the input arguments used in that run.
+Record of the input arguments used in that run, including the `chain_order` field, which specifies the storage order of the MCMC samples.
 
 ### `log_likelihoods.csv`
 
@@ -294,7 +294,7 @@ python3 plot_snec_fits_wrapper.py \
 
 The fitting settings should match those used in the original MCMC run.
 
-The required MCMC runs must be completed before generating comparison plots.
+The required MCMC runs must be completed before generating comparison plots. Burn-in steps are removed separately for each walker before generating posterior distributions and model fit plots. Both walker-major and step-major storage orders are supported, provided that the correct `chain_order` is specified in `run_parameters.csv`.
 
 The `martinez_comparison` option also requires additional model files from Martinez et al. (2020).
 
