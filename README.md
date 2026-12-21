@@ -124,7 +124,7 @@ SNEmcee fits eight parameters: six parameters defining the SNEC model grid and t
 
 The parameter `R` in the code represents the CSM thickness (the outer CSM radius minus the progenitor radius).
 
-The scaling factor `S` accounts for uncertainties in the distance estimate, and `t` accounts for uncertainties in the assumed explosion time.
+The scaling factor `S` accounts for uncertainties in the distance estimate, and `t` accounts for uncertainties in the assumed explosion time. Explosion-time shifts that place any observed detection before the explosion are rejected.
 
 SNEmcee interpolates between the discrete grid points to continuously explore the parameter space.
 
