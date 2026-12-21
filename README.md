@@ -67,7 +67,7 @@ Supernova data files (observations) should be stored in the `SN_data` directory,
 - `<SN_name>_mag` - Multi-band photometric measurements.
 - `<SN_name>_lum` - Bolometric luminosity measurements (erg/s).
 
-See the example files for SN2017eaw in `SN_data` for the expected file formats.
+See the example files for SN2020bij in `SN_data` for the expected file formats.
 
 In addition, the file `distances.csv` should be stored in `SN_data` and contain the following columns:
 
@@ -80,9 +80,9 @@ In addition, the file `distances.csv` should be stored in `SN_data` and contain 
 ```text
 SN_data/
 ├── distances.csv
-├── SN2017eaw_lum
-├── SN2017eaw_mag
-└── SN2017eaw_veloc
+├── SN2020bij_lum
+├── SN2020bij_mag
+└── SN2020bij_veloc
 ```
 
 ## SNEC model grid
@@ -152,7 +152,7 @@ python3 run_mcmc_snec_for_all_SNe.py \
 
 | Argument | Description | Options | Default |
 | --- | --- | --- | --- |
-| `-S` | SN name | e.g., `SN2017eaw` | Required |
+| `-S` | SN name | e.g., `SN2020bij` | Required |
 | `-t` | Fitting type | `lum`, `veloc`, `mag`, `lum-veloc`, `mag-veloc`, `lum-mag`, `lum-veloc-mag` | `lum` |
 | `-s` | Number of steps | Integer | `500` |
 | `-b` | Burn-in steps | Integer | `300` |
@@ -169,11 +169,11 @@ The temperature threshold (10<sup>3.5</sup> K) is always applied to velocity and
 
 ### Example MCMC run
 
-To fit the bolometric light curve and Fe II 5169 velocities of SN2017eaw with CSM, using 1,000 steps, 400 burn-in steps and 50 walkers, run:
+To fit the bolometric light curve and Fe II 5169 velocities of SN2020bij with CSM, using 1,000 steps, 400 burn-in steps and 50 walkers, run:
 
 ```bash
 python3 run_mcmc_snec_for_all_SNe.py \
-    -S SN2017eaw \
+    -S SN2020bij \
     -t lum-veloc \
     -s 1000 \
     -b 400 \
@@ -264,7 +264,7 @@ python3 plot_snec_fits_wrapper.py \
 
 | Argument | Description | Options | Default |
 | --- | --- | --- | --- |
-| `-S` | SN name | e.g., `SN2017eaw` | Required |
+| `-S` | SN name | e.g., `SN2020bij` | Required |
 | `-s` | Number of steps | Integer | `500` |
 | `-f` | Figure type | `lum`, `veloc`, `mag` (or any combination separated by `-`), `corner`, `walkers`, or comparison plots listed below | `lum` |
 | `-o` | Output directory name | Directory name | `output_<current time>` |
@@ -304,7 +304,7 @@ The `martinez_comparison` option expects MCMC results generated with normalizati
 
 ```bash
 python3 plot_snec_fits_wrapper.py \
-    -S SN2017eaw \
+    -S SN2020bij \
     -s 1000 \
     -f lum-veloc \
     -o example \
