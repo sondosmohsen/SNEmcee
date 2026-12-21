@@ -232,7 +232,7 @@ For two-stage fits, only the samples from the second stage are saved.
 
 ### `final_results.csv`
 
-Summary statistics for each parameter calculated from all walkers at the final MCMC step: mean and lower and upper uncertainties derived from the 16th and 84th percentiles.
+Summary statistics for each parameter calculated from all walkers and all MCMC steps after discarding burn-in: mean and lower and upper uncertainties derived from the 16th and 84th percentiles.
 
 ### `run_parameters.csv`
 
