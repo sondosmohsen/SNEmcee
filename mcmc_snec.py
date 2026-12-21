@@ -237,6 +237,14 @@ def log_likelihood(theta, data, ranges_dict, fitting_type, LumThreshold, normali
     # ranges_list = dict_to_list(ranges_dict)
     # print(ranges_list)
     if theta_in_range(theta, ranges_dict):
+
+        # Reject explosion times later than any observed detection.
+        for dtype in ['lum', 'mag', 'veloc']:
+            if dtype in fitting_type:
+                data_x_moved = data[dtype]['t_from_explosion'] - theta[7]
+                if np.any(data_x_moved < 0):
+                    return -np.inf
+
         # print('ok SN')
         load_surrounding_models(theta[0:6], ranges_dict, fitting_type, LumThreshold)
         args = [theta, data, ranges_dict, normalization]
