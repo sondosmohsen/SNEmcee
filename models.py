@@ -49,7 +49,7 @@ def load_model(Mzams, Ni, E, R, K, Mix, data_type):
             return 'failed SN'
         else:
             snec_model = pd.read_csv(modelpath)
-            time_col = snec_model['t_from_discovery'] / 86400  # sec to days
+            time_col = snec_model['t_from_explosion'] / 86400  # sec to days
             interp_days = np.linspace(0, 200, 2001)
             snec_model = np.interp(interp_days, time_col, snec_model['Lum'])
             return snec_model
@@ -59,7 +59,7 @@ def load_model(Mzams, Ni, E, R, K, Mix, data_type):
             return 'failed SN'
         else:
             snec_model = pd.read_csv(modelpath)
-            time_col = snec_model['t_from_discovery'] / 86400  # sec to days
+            time_col = snec_model['t_from_explosion'] / 86400  # sec to days
             interp_days = np.linspace(0, 200, 2001)
             snec_model = np.interp(interp_days, time_col, snec_model['vel'])
             return snec_model
@@ -68,7 +68,7 @@ def load_model(Mzams, Ni, E, R, K, Mix, data_type):
         if os.stat(modelpath).st_size < 10 ** 5:
             return 'failed SN'
         snec_model = pd.read_csv(modelpath)
-        time_col = snec_model['t_from_discovery'] / 86400  # sec to days
+        time_col = snec_model['t_from_explosion'] / 86400  # sec to days
         interp_days = np.linspace(0, 200, 2001)
         snec_model = np.interp(interp_days, time_col, snec_model['temp'])
         return snec_model
@@ -78,15 +78,15 @@ def load_model(Mzams, Ni, E, R, K, Mix, data_type):
         if os.stat(lumpath).st_size < 10 ** 5:
             return 'failed SN'
         else:
-            mag_file = pd.read_csv(modelpath, names=['t_from_discovery', 'Teff', 'PTF_R_AB', 'R^2', 'u', 'g', 'r', 'i', 'z', 'U', 'B', 'V', 'R', 'I'])
-            time_col = mag_file['t_from_discovery'] / 86400  # sec to days
+            mag_file = pd.read_csv(modelpath, names=['t_from_explosion', 'Teff', 'PTF_R_AB', 'R^2', 'u', 'g', 'r', 'i', 'z', 'U', 'B', 'V', 'R', 'I'])
+            time_col = mag_file['t_from_explosion'] / 86400  # sec to days
             interp_days = np.linspace(0, 200, 2001)
             snec_model_dict = {}
             for filter in ['u', 'g', 'r', 'i', 'z', 'U', 'B', 'V', 'R', 'I']:
                 snec_model_dict[filter] = np.interp(interp_days, time_col, mag_file[filter])
-            snec_model_dict['t_from_discovery'] = interp_days
+            snec_model_dict['t_from_explosion'] = interp_days
             snec_model = pd.DataFrame(snec_model_dict)
-            snec_model = snec_model.sort_values('t_from_discovery')
+            snec_model = snec_model.sort_values('t_from_explosion')
             return snec_model
 
 

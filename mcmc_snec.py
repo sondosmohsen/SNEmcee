@@ -152,7 +152,7 @@ def calc_likelihood(data_x, data_y, data_dy, y_fit, normalization):
 
 def calc_lum_likelihood(theta, data_dict, ranges_dict, normalization, LumThreshold=False):
     data = data_dict['lum']
-    data_x = data['t_from_discovery']
+    data_x = data['t_from_explosion']
     data_x_moved = data_x - theta[7]
     if LumThreshold:
         max_x, temp_fit = temp_thresh_cutoff(theta[0:6], ranges_dict, data_x_moved)
@@ -173,7 +173,7 @@ def calc_lum_likelihood(theta, data_dict, ranges_dict, normalization, LumThresho
 
 def calc_veloc_likelihood(theta, data_dict, ranges_dict, normalization):
     data = data_dict['veloc']
-    data_x = data['t_from_discovery']
+    data_x = data['t_from_explosion']
     data_x_moved = data_x - theta[7]
     # apply temperature threshold on time
     max_x, temp_fit = temp_thresh_cutoff(theta[0:6], ranges_dict, data_x_moved)
@@ -198,7 +198,7 @@ def calc_mag_likelihood(theta, data_dict, ranges_dict, normalization):
     any_filter_data = False
     y_fit = {}
     filters = list(data['filter'].unique())
-    data_x = data['t_from_discovery']
+    data_x = data['t_from_explosion']
     data_x_moved = data_x - theta[7]
     # apply temperature threshold on time
     max_x, temp_fit = temp_thresh_cutoff(theta[0:6], ranges_dict, data_x_moved)
@@ -206,7 +206,7 @@ def calc_mag_likelihood(theta, data_dict, ranges_dict, normalization):
     # mag data
     for filt in filters:
         data_filt = data.loc[data['filter'] == filt]
-        data_x_filt_moved = data_filt['t_from_discovery'] - theta[7]
+        data_x_filt_moved = data_filt['t_from_explosion'] - theta[7]
         data_y_filt = data_filt['abs_mag']
         data_dy_filt = data_filt['dmag']
         y_fit[filt] = interp_yfit(theta, ranges_dict, 'mag', data_x_filt_moved, filter=filt)
@@ -383,19 +383,19 @@ def import_veloc(SN_name):
     if not 'dveloc' in data_veloc.columns.tolist():
         data_veloc['dveloc'] = 1.0
     data_veloc = data_veloc.loc[data_veloc['line'] == 'FeII 5169']
-    data_veloc.sort_values(by=['t_from_discovery'], inplace=True)
+    data_veloc.sort_values(by=['t_from_explosion'], inplace=True)
     return data_veloc
 
 
 def import_mag(SN_name):
     mag_path = os.path.join('SN_data', SN_name + '_mag')
     data_filepath = os.path.join(mag_path)
-    data_mag = pd.read_csv(data_filepath, usecols=['dmag', 'filter', 'abs_mag', 't_from_discovery'])
+    data_mag = pd.read_csv(data_filepath, usecols=['dmag', 'filter', 'abs_mag', 't_from_explosion'])
     filters = list(data_mag['filter'].unique())
     # filters = list(set(filters).intersection(['u', 'g', 'r', 'i', 'z', 'U', 'B', 'V', 'R', 'I']))
     filters = list(set(filters).intersection(['g', 'r', 'i', 'z', 'B', 'V', 'R', 'I']))
     data_mag = data_mag.loc[data_mag['filter'].isin(filters)]
-    data_mag = data_mag.sort_values('t_from_discovery')
+    data_mag = data_mag.sort_values('t_from_explosion')
     return data_mag
 
 

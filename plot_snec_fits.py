@@ -139,7 +139,7 @@ def add_model_martinez(SN_name, ranges_dict, x_data, y_data, dy_data, fig_type, 
 
 def plot_lum_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax, normalization, LumThreshold, add_martinez=False):
     data = data_dict['lum']
-    data_x = data['t_from_discovery']
+    data_x = data['t_from_explosion']
     data_y = data['Lum']
     dy0 = data['dLum0']
     dy1 = data['dLum1']
@@ -153,7 +153,7 @@ def plot_lum_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax
             if LumThreshold:
                 max_x, temp_fit = mcmc_snec.temp_thresh_cutoff(requested[0:6], ranges_dict, data_x_moved)
                 data_tempthresh = data_tempthresh.loc[data_x_moved <= max_x]
-                data_x_moved = data_tempthresh['t_from_discovery'] - t
+                data_x_moved = data_tempthresh['t_from_explosion'] - t
                 x_plotting = np.linspace(-t, max_x, int(1 + max_x * 10))
             else:
                 x_plotting = np.linspace(-t, 200-t, 2001)
@@ -187,7 +187,7 @@ def plot_lum_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax
 
 def plot_veloc_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax, normalization, LumThreshold, add_martinez=False):
     data = data_dict['veloc']
-    data_x = data['t_from_discovery']
+    data_x = data['t_from_explosion']
     data_y = data['veloc']
     data_dy = data['dveloc']
     log_likeli = []
@@ -200,7 +200,7 @@ def plot_veloc_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, 
             # always truncate by temp thresh for veloc
             max_x, temp_fit = mcmc_snec.temp_thresh_cutoff(requested[0:6], ranges_dict, data_x_moved)
             data_tempthresh = data_tempthresh.loc[data_x_moved <= max_x]
-            data_x_moved = data_tempthresh['t_from_discovery'] - t
+            data_x_moved = data_tempthresh['t_from_explosion'] - t
             x_plotting = np.linspace(-t, max_x, int(1 + max_x * 10))
             y_fit_plotting = mcmc_snec.interp_yfit(requested, ranges_dict, 'veloc', x_plotting)
             y_fit_on_data_times = mcmc_snec.interp_yfit(requested, ranges_dict, 'veloc', data_x_moved)
@@ -220,7 +220,7 @@ def plot_veloc_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, 
 def plot_mag_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax, normalization, LumThreshold, add_martinez):
     data = data_dict['mag']
     filters = list(data['filter'].unique())
-    data_x = data['t_from_discovery']
+    data_x = data['t_from_explosion']
     y_fit_plotting = {}
     y_fit_on_data_times = {}
     log_likeli = []
@@ -241,7 +241,7 @@ def plot_mag_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax
             for filt in filters:
                 offset = offsets[filt]
                 data_filt = data_tempthresh.loc[data_tempthresh['filter'] == filt]
-                data_x_filt_moved = data_filt['t_from_discovery'] - t
+                data_x_filt_moved = data_filt['t_from_explosion'] - t
                 data_y_filt = data_filt['abs_mag']
                 data_dy_filt = data_filt['dmag']
                 y_fit_plotting[filt] = mcmc_snec.interp_yfit(requested, ranges_dict, 'mag', x_plotting, filt)
@@ -260,7 +260,7 @@ def plot_mag_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax
     for filt in filters:
         offset = offsets[filt]
         data_filt = data.loc[data['filter'] == filt]
-        data_x = data_filt['t_from_discovery']
+        data_x = data_filt['t_from_explosion']
         data_y = data_filt['abs_mag'] - 2.5 * np.log10(S) + offset
         data_dy = data_filt['dmag']
 
