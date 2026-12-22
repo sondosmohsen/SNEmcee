@@ -95,11 +95,13 @@ SN_data/
 
 ## SNEC model grid
 
-SNEmcee uses a pre-computed grid of 2,469 hydrodynamical explosion models calculated with SNEC, using KEPLER red supergiant progenitors with and without circumstellar material (CSM).
+SNEmcee uses a pre-computed six-dimensional grid of 2,400 hydrodynamical explosion models calculated with SNEC, using KEPLER red supergiant progenitors with and without circumstellar material (CSM).
+
+The grid includes 240 models without CSM and 2,160 models with CSM.
 
 ### Download and extraction
 
-[**Download the SNEC model grid (2,469 models)**](https://drive.google.com/file/d/1-7ki0ADkq2_Y8ffyzWMT42_VuvXQK69p/view?usp=sharing)
+[**Download the SNEC model grid (2,400 models)**](https://doi.org/10.5281/zenodo.25532266)
 
 Place the downloaded archive in the main SNEmcee directory and extract it using:
 
@@ -107,7 +109,7 @@ Place the downloaded archive in the main SNEmcee directory and extract it using:
 tar -xf SNEC_models.tar.gz
 ```
 
-The result should be the directory `SNEmcee/SNEC_models`, which contains 2,469 subdirectories with names like:
+The result should be the directory `SNEmcee/SNEC_models`, which contains 2,400 subdirectories with names like:
 
 ```text
 M9.0_Ni0.001_E0.1_Mix2.0_R1000_K10
@@ -131,6 +133,8 @@ SNEmcee fits eight parameters: six parameters defining the SNEC model grid and t
 | `t` | Explosion time shift | - | Days |
 
 The parameter `R` in the code represents the CSM thickness (the outer CSM radius minus the progenitor radius).
+
+The grid excludes models with progenitor ZAMS masses greater than 11 solar masses and explosion energies below 0.5 × 10<sup>51</sup> erg.
 
 The scaling factor `S` accounts for uncertainties in the distance estimate, and `t` accounts for uncertainties in the assumed explosion time. Explosion-time shifts that place any observed detection before the explosion are rejected.
 
@@ -401,3 +405,7 @@ If you use SNEmcee in your research, please cite our accompanying paper:
 Mohsen-Tanev, S., Shitrit, N., Bracha, S., & Arcavi, I.
 
 **SNEmcee: MCMC Fitting of Numerical Massive-Star Evolution and Explosion Models to Type IIP Supernova Light Curves and Velocities.**
+
+If you use the SNEC model grid, please also cite the dataset:
+
+[**SNEmcee model grid (Version 1.0.0)**](https://doi.org/10.5281/zenodo.25532266)
