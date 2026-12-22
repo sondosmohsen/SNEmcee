@@ -391,11 +391,17 @@ def import_lum(SN_name):
 def import_veloc(SN_name):
     veloc_path = os.path.join('SN_data', SN_name + '_veloc')
     data_veloc = pd.read_csv(veloc_path)
-    data_veloc.rename({'absorption_mean_velocity': 'veloc', 'absorption_std_velocity': 'dveloc'}, axis='columns',
-                      inplace=True)
-    if not 'dveloc' in data_veloc.columns.tolist():
-        data_veloc['dveloc'] = 1.0
-    data_veloc = data_veloc.loc[data_veloc['line'] == 'FeII 5169']
+    data_veloc.rename({'absorption_mean_velocity': 'veloc', 'absorption_std_velocity': 'dveloc'}, axis='columns', inplace=True)
+    data_veloc = data_veloc.loc[data_veloc['line'] == 'FeII 5169'].copy()
+    # Require user-supplied velocity uncertainties.
+    if 'dveloc' not in data_veloc.columns:
+        raise ValueError(f"{SN_name}: Missing velocity uncertainties. Please provide the 'absorption_std_velocity' or 'dveloc' column.")
+    # Ensure that all velocity uncertainties are finite and positive.
+    data_veloc['dveloc'] = pd.to_numeric(data_veloc['dveloc'], errors='coerce')
+    invalid = ~np.isfinite(data_veloc['dveloc']) | (data_veloc['dveloc'] <= 0)
+    if invalid.any():
+        raise ValueError(f"{SN_name}: Found {invalid.sum()} invalid Fe II 5169 velocity uncertainties. All uncertainties must be finite and positive.")
+
     data_veloc.sort_values(by=['t_from_explosion'], inplace=True)
     return data_veloc
 

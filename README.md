@@ -67,6 +67,14 @@ Supernova data files (observations) should be stored in the `SN_data` directory,
 - `<SN_name>_mag` - Multi-band photometric measurements.
 - `<SN_name>_lum` - Bolometric luminosity measurements (erg/s).
 
+**Velocity uncertainties:** Users must provide velocity uncertainties
+(in km/s) in the `absorption_std_velocity` (or `dveloc`) column of the
+velocity data file. All Fe II 5169 velocity uncertainties must be finite
+and strictly positive. SNEmcee does not assign default uncertainties.
+If uncertainties are unavailable, users must adopt their own uncertainty
+estimates (e.g., 10% of the measured velocity) and include them in the
+input file. Missing or invalid uncertainties will raise an error.
+
 See the example files for SN2020bij in `SN_data` for the expected file formats.
 
 In addition, the file `distances.csv` should be stored in `SN_data` and contain the following columns:

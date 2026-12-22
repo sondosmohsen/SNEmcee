@@ -1,5 +1,5 @@
-t_from_explosion,line,absorption_mean_velocity
-51.81,FeII 5169,6561.9325430095669
-43.9,FeII 5169,6782.5786873086181
-40.48,FeII 5169,6990.2779208137808
-29.98,FeII 5169,9045.711781775912
+t_from_explosion,line,absorption_mean_velocity,absorption_std_velocity
+29.58,FeII 5169,9045.71,501.16
+40.41,FeII 5169,6990.28,515.56
+43.43,FeII 5169,6782.58,350.76
+51.23,FeII 5169,6561.93,479.83
