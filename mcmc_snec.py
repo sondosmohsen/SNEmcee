@@ -10,6 +10,10 @@ from scipy.stats import chi2
 from scipy.integrate import trapezoid
 import models as mod
 import datetime
+import json
+import hashlib
+import subprocess
+from pathlib import Path
 matplotlib.use('Agg')
 
 plt.rc('font', size=20)          # controls default text sizes
@@ -354,7 +358,81 @@ def save_param_results(sampler_chain, ranges_dict, burn_in, res_dir):
     return results
 
 
-def write_params_file(parameter_ranges, SN_name, n_walkers, n_steps, csm, LumThreshold, normalization, burn_in, time_now, output_dir):
+def file_sha256(filepath):
+    sha256 = hashlib.sha256()
+    with open(filepath, 'rb') as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            sha256.update(chunk)
+    return sha256.hexdigest()
+
+def get_input_metadata(SN_name, fitting_type):
+    input_files = [os.path.join('SN_data', 'distances.csv')]
+    for data_type in ['lum', 'mag', 'veloc']:
+        if fitting_type is not None and data_type in fitting_type:
+            input_files.append(os.path.join('SN_data', SN_name + '_' + data_type))
+    input_hashes = {}
+    for filepath in input_files:
+        if os.path.isfile(filepath):
+            input_hashes[filepath] = file_sha256(filepath)
+        else:
+            input_hashes[filepath] = 'missing'
+    return json.dumps(input_hashes)
+
+def get_code_metadata():
+    code_dir = Path(__file__).resolve().parent
+    git_commit = 'unknown'
+    git_dirty = 'unknown'
+    try:
+        git_commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'],
+                                             cwd=str(code_dir), stderr=subprocess.DEVNULL).decode().strip()
+        git_status = subprocess.check_output(['git', '-c', 'core.precomposeunicode=false', 'status', '--porcelain'],
+                                             cwd=str(code_dir), stderr=subprocess.DEVNULL).decode().strip()
+        git_dirty = bool(git_status)
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    code_files = ['mcmc_snec.py', 'run_mcmc_snec_for_all_SNe.py', 'models.py', 'snec_model_interpolator.py']
+    code_hashes = {}
+    for filename in code_files:
+        filepath = code_dir / filename
+        if filepath.is_file():
+            code_hashes[filename] = file_sha256(filepath)
+        else:
+            code_hashes[filename] = 'missing'
+    return {'git_commit': git_commit, 'git_dirty': git_dirty, 'code_sha256': json.dumps(code_hashes)}
+
+
+def serialize_priors(nonuniform_priors):
+    priors = {}
+    for param, prior in (nonuniform_priors or {}).items():
+        priors[param] = {}
+        if 'gaussian' in prior:
+            priors[param]['gaussian'] = {
+                'mu': float(prior['gaussian']['mu']),
+                'sigma': float(prior['gaussian']['sigma'])
+            }
+        if 'polynomial' in prior:
+            polynomial = prior['polynomial']
+            priors[param]['polynomial'] = {
+                'coef': polynomial.coef.tolist(),
+                'domain': polynomial.domain.tolist(),
+                'window': polynomial.window.tolist()
+            }
+    return json.dumps(priors)
+
+
+def write_params_file(parameter_ranges, SN_name, n_walkers, n_steps,
+                      csm, LumThreshold, normalization, burn_in,
+                      time_now, output_dir, fitting_type=None,
+                      fitting_mode=None, fitting_stage=1,
+                      nonuniform_priors=None):
+
+    # Record the Gaussian prior actually used for S.
+    S_gaussian = (nonuniform_priors or {}).get('S', {}).get('gaussian')
+
+    gaussian_prior_S = S_gaussian is not None
+    S_prior_mu = S_gaussian['mu'] if gaussian_prior_S else None
+    S_prior_sigma = S_gaussian['sigma'] if gaussian_prior_S else None
+    code_metadata = get_code_metadata()
     run_param_df = pd.DataFrame.from_dict({'SN_name': SN_name,
                                            'Mzams_range': str(parameter_ranges['Mzams']),
                                            'Ni_range': str(parameter_ranges['Ni']),
@@ -370,8 +448,25 @@ def write_params_file(parameter_ranges, SN_name, n_walkers, n_steps, csm, LumThr
                                            'csm': csm,
                                            'normalization': normalization,
                                            'Tthreshold_lum' : LumThreshold,
-                                           'time': time_now}, orient='index')
-    run_param_df.to_csv(os.path.join(output_dir, 'run_parameters.csv'))
+                                           'time': time_now,
+                                           'fitting_type': fitting_type,
+                                           'fitting_mode': fitting_mode,
+                                           'fitting_stage': fitting_stage,
+                                           'gaussian_prior_S': gaussian_prior_S,
+                                           'S_prior_mu': S_prior_mu,
+                                           'S_prior_sigma': S_prior_sigma,
+                                           'nonuniform_priors': serialize_priors(nonuniform_priors),
+                                           'git_commit': code_metadata['git_commit'],
+                                           'git_dirty': code_metadata['git_dirty'],
+                                           'code_sha256': code_metadata['code_sha256'],
+                                           'input_sha256': get_input_metadata(SN_name, fitting_type)}, orient='index')
+    # Preserve first-stage metadata for two-step fitting.
+    if fitting_mode in ('twostep', 'twostep-carryover') and fitting_stage == 1:
+        filename = 'run_parameters_stage1.csv'
+    else:
+        filename = 'run_parameters.csv'
+
+    run_param_df.to_csv(os.path.join(output_dir, filename))
 
 
 
@@ -418,8 +513,11 @@ def import_mag(SN_name):
     return data_mag
 
 
-def emcee_fit_params(SN_name, res_dir, n_walkers, n_steps, burn_in, ranges_dict, fitting_type, csm, LumThreshold=False,
-                     normalization=False, nonuniform_priors=None, init_guesses=None):
+def emcee_fit_params(SN_name, res_dir, n_walkers, n_steps, burn_in,
+                     ranges_dict, fitting_type, csm, LumThreshold=False,
+                     normalization=False, nonuniform_priors=None,
+                     init_guesses=None, fitting_mode=None,
+                     fitting_stage=1):
     if csm:
         n_params = 8
     else:
@@ -450,8 +548,15 @@ def emcee_fit_params(SN_name, res_dir, n_walkers, n_steps, burn_in, ranges_dict,
     initialize_empty_models(ranges_dict)
 
     time_now = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    write_params_file(ranges_dict, SN_name, n_walkers, n_steps,
-                                csm, LumThreshold, normalization, burn_in, time_now, res_dir)
+    write_params_file(
+        ranges_dict, SN_name, n_walkers, n_steps,
+        csm, LumThreshold, normalization, burn_in,
+        time_now, res_dir,
+        fitting_type=fitting_type,
+        fitting_mode=fitting_mode,
+        fitting_stage=fitting_stage,
+        nonuniform_priors=nonuniform_priors
+    )
 
     sampler = emcee.EnsembleSampler(n_walkers, n_params, log_posterior,
                                     args=[data, ranges_dict, fitting_type, csm, LumThreshold, normalization, nonuniform_priors])

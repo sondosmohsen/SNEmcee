@@ -248,7 +248,11 @@ Summary statistics for each parameter calculated from all walkers and all MCMC s
 
 ### `run_parameters.csv`
 
-Record of the input arguments used in that run, including the `chain_order` field, which specifies the storage order of the MCMC samples.
+Record of the input arguments and fitting settings used in that run, including parameter bounds, fitting type, fitting mode, fitting stage, priors, and the `chain_order` field, which specifies the storage order of the MCMC samples.
+
+The file also records the Git commit, whether the local repository contains uncommitted changes, and SHA-256 checksums of the core code files and relevant input data files.
+
+For two-stage fits, `run_parameters_stage1.csv` records the first-stage settings and priors, while `run_parameters.csv` records the second-stage settings and priors.
 
 ### `log_posteriors.csv`
 

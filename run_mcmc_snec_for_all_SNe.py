@@ -66,12 +66,22 @@ def loopy_snec_mcmc(SN_name, n_steps, burn_in, n_walkers, output_dir, parameter_
     if nonuniform_priors is not None:
         nonuniform_priors = {'S': {'gaussian': {'mu': 1.0, 'sigma': sigma_S}}}
     if csm == 'with':
-        sampler = mcmc_snec.emcee_fit_params(SN_name, res_dir, n_walkers, n_steps, burn_in,
-                                                                      parameter_ranges, run_type, True, LumThreshold, normalization, nonuniform_priors)
+        sampler = mcmc_snec.emcee_fit_params(
+            SN_name, res_dir, n_walkers, n_steps, burn_in,
+            parameter_ranges, run_type, True,
+            LumThreshold, normalization, nonuniform_priors,
+            fitting_mode=csm,
+            fitting_stage=1
+        )
         sampler_chain = sampler.chain
     elif csm == 'without' or csm == 'twostep' or csm == 'twostep-carryover':
-        sampler = mcmc_snec.emcee_fit_params(SN_name, res_dir, n_walkers, n_steps, burn_in,
-                                                                      parameter_ranges, run_type, False, LumThreshold, normalization, nonuniform_priors)
+        sampler = mcmc_snec.emcee_fit_params(
+            SN_name, res_dir, n_walkers, n_steps, burn_in,
+            parameter_ranges, run_type, False,
+            LumThreshold, normalization, nonuniform_priors,
+            fitting_mode=csm,
+            fitting_stage=1
+        )
         sampler_chain = sampler.chain
         # The parameters R and K are not relevant for these cases, so they are filled with zeros by default.
         sampler_chain = np.insert(sampler_chain, 3, np.zeros((2, 1, 1)), axis=2)
@@ -110,9 +120,11 @@ def loopy_snec_mcmc(SN_name, n_steps, burn_in, n_walkers, output_dir, parameter_
 
         # run the mcmc again, with walkers starting from their positions at the end of the first stage, and with or
         # without carryover as priors
-        sampler_second_step = mcmc_snec.emcee_fit_params(SN_name, res_dir, n_walkers, n_steps, burn_in, parameter_ranges,
-                                                                                  run_type, True, LumThreshold, normalization, nonuniform_priors,
-                                                                                  init_guesses=last_walkers_noCSM)
+        sampler_second_step = mcmc_snec.emcee_fit_params(SN_name, res_dir, n_walkers, n_steps, burn_in,
+                                                         parameter_ranges,
+                                                         run_type, True, LumThreshold, normalization, nonuniform_priors,
+                                                         init_guesses=last_walkers_noCSM, fitting_mode=csm,
+                                                         fitting_stage=2)
         # Retain only the second-stage chain for the final posterior.
         sampler_chain = sampler_second_step.chain
 
