@@ -32,8 +32,8 @@ def composite_plot(SN_name, fig_type, fitting_type, csm, normalization, LumThres
     fig, axs = plt.subplots(num_subplots, figsize=(10, num_subplots*7))
     if num_subplots > 1:
         for i, f in enumerate(fig_types):
-            axs[0], likeli = plot_single(f, model_path, axs[i])       #chatgpt: בתוך הלולאה כתוב axs[0] במקום axs[i]
-            pltsn.add_likelihood_to_file(model_name, fig_type, likeli, output_dir)
+            axs[i], likeli = plot_single(f, model_path, axs[i])
+            pltsn.add_likelihood_to_file(model_name, f, likeli, output_dir)
     else:
         axs, likeli = plot_single(fig_type, model_path, axs)
         pltsn.add_likelihood_to_file(model_name, fig_type, likeli, output_dir)
@@ -44,14 +44,24 @@ def corner_plot(SN_name, fitting_type, csm, normalization, LumThreshold, results
     model_name = SN_name + '_' + fitting_type + '_csm-' + csm + '_normalized' + str(normalization) \
                  + '_TreshLum' + str(LumThreshold)
     model_path = os.path.join(results_dir, model_name)
+    legend_labels = {
+        'with': 'SNEmcee with CSM',
+        'without': 'SNEmcee without CSM',
+        'twostep': 'SNEmcee two-step',
+        'twostep-carryover': 'SNEmcee two-step with carryover'
+    }
+    legend_label = legend_labels[csm]
     pltsn.overlay_corner_plot([model_path], output_dir,
-                                       [model_name], model_name)
+                              [legend_label], model_name)
 
 def chain_plots(SN_name, fitting_type, csm, normalization, LumThreshold, results_dir, output_dir):
     model_name = SN_name + '_' + fitting_type + '_csm-' + csm + '_normalized' + str(normalization) \
                  + '_TreshLum' + str(LumThreshold)
     model_path = os.path.join(results_dir, model_name)
-    pltsn.chain_plots(model_path, output_dir)
+    chain_output_dir = os.path.join(output_dir, model_name + '_walkers')
+    os.makedirs(chain_output_dir, exist_ok=True)
+
+    pltsn.chain_plots(model_path, chain_output_dir)
 
 
 def lum_wCSM_vs_woCSM(SN_name, fitting_type, normalization, LumThreshold, results_dir, output_dir):
@@ -86,9 +96,10 @@ def lum_wCSM_vs_woCSM(SN_name, fitting_type, normalization, LumThreshold, result
     #plt.ylim(40.4, 42.4)
     ################################################
     plt.tight_layout()
-    fig.savefig(os.path.join(output_dir, SN_name + '_lum_csm_comparison.pdf'))
+    suffix = '_' + fitting_type + '_normalized' + str(normalization) + '_TreshLum' + str(LumThreshold)
+    fig.savefig(os.path.join(output_dir, SN_name + '_lum_csm_comparison' + suffix + '.pdf'))
     pltsn.overlay_corner_plot([lum_csmFalse_path, lum_csmTrue_path], output_dir,
-                                       ['SNEmcee without CSM', 'SNEmcee with CSM'], SN_name + '_lum_csm_comparison')
+                                       ['SNEmcee without CSM', 'SNEmcee with CSM'], SN_name + '_lum_csm_comparison' + suffix)
     ################################################
     #axs[0].get_legend().remove()  # sondos added, the values should be in tables not  legend
     #axs[1].get_legend().remove()  # remove the values in the legend - the values should be in tables
@@ -108,8 +119,7 @@ def lum_wCSM_vs_woCSM(SN_name, fitting_type, normalization, LumThreshold, result
     axs[0].legend(fontsize=13, loc='upper right')     #fontsize=14/12
     axs[1].legend(fontsize=13, loc='upper right')     #fontsize=14/12
 
-    fig.savefig(os.path.join(output_dir, SN_name + '_lum_csm_comparison_final.pdf'))
-
+    fig.savefig(os.path.join(output_dir, SN_name + '_lum_csm_comparison_final' + suffix + '.pdf'))
     return fig
 
 
@@ -155,22 +165,24 @@ def lum_vs_lum_veloc_vs_lum_veloc_normalized(SN_name, csm, LumThreshold, results
             ax.tick_params(axis='both', which='minor', labelsize=14)  # Optional for minor ticks
 
     plt.tight_layout()
-    fig.savefig(os.path.join(output_dir, SN_name + '_lum_veloc_comparison.pdf'))
+    suffix = '_csm-' + csm + '_TreshLum' + str(LumThreshold)
+
+    fig.savefig(os.path.join(output_dir, SN_name + '_lum_veloc_comparison' + suffix + '.pdf'))
 
     pltsn.overlay_corner_plot([lum_path, lum_veloc_path, lum_veloc_normalized_path], output_dir,
-                                       ['lum', 'lum+veloc, not normalized', 'lum+veloc, normalized'], SN_name + '_lum_veloc_comparison')
+                                       ['lum', 'lum+veloc, not normalized', 'lum+veloc, normalized'], SN_name + '_lum_veloc_comparison' + suffix)
     ################################################
-    axs[0,0].scatter([], [], color='black', label="SN 2017eaw")
+    axs[0,0].scatter([], [], color='black', label=SN_name.replace('SN', 'SN ', 1))
     axs[0,0].plot([], [], color='purple', label="lum")
-    axs[0,1].scatter([], [], color='black', label="SN 2017eaw")
+    axs[0,1].scatter([], [], color='black', label=SN_name.replace('SN', 'SN ', 1))
     axs[0,1].plot([], [], color='purple', label="lum+veloc")
-    axs[0,2].scatter([], [], color='black', label="SN 2017eaw")
+    axs[0,2].scatter([], [], color='black', label=SN_name.replace('SN', 'SN ', 1))
     axs[0,2].plot([], [], color='purple', label="lum+veloc, normalized")
 
     axs[0,0].legend(fontsize=18, loc='upper right')
     axs[0,1].legend(fontsize=18, loc='upper right')
     axs[0,2].legend(fontsize=18, loc='upper right')
-    fig.savefig(os.path.join(output_dir, SN_name + '_lum_veloc_comparison_final.pdf'))
+    fig.savefig(os.path.join(output_dir, SN_name + '_lum_veloc_comparison_final' + suffix + '.pdf'))
 
     return fig
 
@@ -226,23 +238,24 @@ def lum_veloc_vs_mag_veloc(SN_name, csm, normalization, LumThreshold, results_di
             ax.tick_params(axis='both', which='minor', labelsize=14)
 
     plt.tight_layout()
-    fig.savefig(
-        os.path.join(output_dir, SN_name + '_lum-veloc_mag-veloc_comparison_TreshLum' + str(LumThreshold) + '.pdf'))
+    suffix = '_csm-' + csm + '_normalized' + str(normalization) + '_TreshLum' + str(LumThreshold)
+
+    fig.savefig(os.path.join(output_dir, SN_name + '_lum-veloc_mag-veloc_comparison' + suffix + '.pdf'))
 
     pltsn.overlay_corner_plot([lum_veloc_path, mag_veloc_path], output_dir,
                                        ['lum+veloc', 'mag+veloc'],
-                                       SN_name + '_lum-veloc_mag-veloc_comparison_TreshLum'+str(LumThreshold))
+                                       SN_name + '_lum-veloc_mag-veloc_comparison' + suffix)
     ################################################
-    axs[0, 0].scatter([], [], color='black', label="SN 2017eaw")
+    axs[0, 0].scatter([], [], color='black', label=SN_name.replace('SN', 'SN ', 1))
     axs[0, 0].plot([], [], color='purple', label="lum+veloc")
-    axs[0, 1].scatter([], [], color='black', label="SN 2017eaw")
+    axs[0, 1].scatter([], [], color='black', label=SN_name.replace('SN', 'SN ', 1))
     axs[0, 1].plot([], [], color='purple', label="mag+veloc")
 
     axs[0, 0].legend(fontsize=18, loc='upper right')
     axs[0, 1].legend(fontsize=18, loc='upper right')
     axs[1, 0].legend(fontsize=12, loc='upper right')
     axs[1, 1].legend(fontsize=12, loc='upper right')
-    fig.savefig(os.path.join(output_dir, SN_name + '_lum-veloc_mag-veloc_comparison_TreshLum' + str(LumThreshold) + 'final.pdf'))
+    fig.savefig(os.path.join(output_dir, SN_name + '_lum-veloc_mag-veloc_comparison_final' + suffix + '.pdf'))
     return fig
 
 
@@ -315,8 +328,10 @@ def lum_mag_veloc_Tthresh(SN_name, csm, normalization, results_dir, output_dir):
 
 
     plt.tight_layout()
+    suffix = '_csm-' + csm + '_normalized' + str(normalization)
+
     fig.savefig(
-        os.path.join(output_dir, SN_name + '_lum-veloc_mag-veloc_comparison_TreshLumComparison.pdf'))
+        os.path.join(output_dir, SN_name + '_lum-veloc_mag-veloc_comparison_TreshLumComparison' + suffix + '.pdf'))
 
     return fig
 
@@ -366,31 +381,33 @@ def lum_veloc_onestep_vs_twostep(SN_name, normalization, LumThreshold, results_d
             ax.tick_params(axis='both', which='minor', labelsize=14)  # Optional for minor ticks
 
     plt.tight_layout()
-    fig.savefig(os.path.join(output_dir, SN_name + '_onestep_twostep_comparison.pdf'))
+    suffix = '_normalized' + str(normalization) + '_TreshLum' + str(LumThreshold)
+
+    fig.savefig(os.path.join(output_dir, SN_name + '_onestep_twostep_comparison' + suffix + '.pdf'))
 
     pltsn.overlay_corner_plot([onestep_path, twostep_priorNone_path, twostep_priorTrue_path],
                                        output_dir,
                                        ['one step', 'two step, no priors carryover', 'two step, with priors carryover'],
-                                       SN_name + '_onestep_twostep_comparison')
+                                       SN_name + '_onestep_twostep_comparison' + suffix)
     ################################################
-    axs[0, 0].scatter([], [], color='black', label="SN 2017eaw")
+    axs[0, 0].scatter([], [], color='black', label=SN_name.replace('SN', 'SN ', 1))
     axs[0, 0].plot([], [], color='purple', label="One step")
-    axs[0, 1].scatter([], [], color='black', label="SN 2017eaw")
+    axs[0, 1].scatter([], [], color='black', label=SN_name.replace('SN', 'SN ', 1))
     axs[0, 1].plot([], [], color='purple', label="Two steps ")
-    axs[0, 2].scatter([], [], color='black', label="SN 2017eaw")
+    axs[0, 2].scatter([], [], color='black', label=SN_name.replace('SN', 'SN ', 1))
     axs[0, 2].plot([], [], color='purple', label="Two steps with prior carryover")
 
     axs[0, 0].legend(fontsize=18, loc='upper right')
     axs[0, 1].legend(fontsize=18, loc='upper right')
     axs[0, 2].legend(fontsize=18, loc='upper right')
 
-    fig.savefig(os.path.join(output_dir, SN_name + '_onestep_twostep_comparison_final.pdf'))
+    fig.savefig(os.path.join(output_dir, SN_name + '_onestep_twostep_comparison_final' + suffix + '.pdf'))
     return fig
 
 
-def lum_veloc_vs_martinez1(SN_name, results_dir, output_dir):   #(old version (just with csm))
+def lum_veloc_vs_martinez1(SN_name, csm, normalization, LumThreshold, results_dir, output_dir):   # Single SNEmcee fit compared with Martinez et al. (2020)
     fig, axs = plt.subplots(2, 1, sharey='row', figsize=(8, 12))   #default figsize=(20, 16)
-    lum_veloc_name = SN_name + '_lum-veloc_csm-with_normalizedFalse_TreshLumFalse'
+    lum_veloc_name = SN_name + '_lum-veloc_csm-' + csm + '_normalized' + str(normalization) + '_TreshLum' + str(LumThreshold)
     lum_veloc_path = os.path.join(results_dir, lum_veloc_name)
     pltsn.plot_result_fit(lum_veloc_path, 'lum', axs[0], add_martinez=True)
     pltsn.plot_result_fit(lum_veloc_path, 'veloc', axs[1], add_martinez=True)
@@ -399,12 +416,14 @@ def lum_veloc_vs_martinez1(SN_name, results_dir, output_dir):   #(old version (j
     axs[1].set_xlabel('Rest-Frame Days Relative to Explosion', fontsize=22)
     axs[0].yaxis.set_label_coords(-0.11, 0.5)  # Adjust x and y positions
     axs[1].yaxis.set_label_coords(-0.11, 0.5)  # Same x position for consistency
-    # Enlarge x and y ticks
+    # Set x-axis limits and enlarge x and y ticks
     for ax in axs:
+        ax.set_xlim(right=175)
         ax.tick_params(axis='both', which='major', labelsize=16)  # Enlarge tick labels for both axes
         ax.tick_params(axis='both', which='minor', labelsize=12)  # Optional for minor ticks
     plt.tight_layout()
-    fig.savefig(os.path.join('figures',output_dir, SN_name + '_martinez_comparison.pdf'))   #sondos added: ('figures', to save the figure into the same direc
+    suffix = '_csm-' + csm + '_normalized' + str(normalization) + '_TreshLum' + str(LumThreshold)
+    fig.savefig(os.path.join(output_dir, SN_name + '_martinez_comparison' + suffix + '.pdf'))
     ################################################
 
     # Set y-axis limits
@@ -413,12 +432,18 @@ def lum_veloc_vs_martinez1(SN_name, results_dir, output_dir):   #(old version (j
 
     SN_label = SN_name.replace('SN', 'SN ', 1)
 
-    axs[0].scatter([], [], color='black', label=SN_label)
     axs[0].plot([], [], color='purple', label="SNEmcee")
     axs[0].plot([], [], color='orange', label="Martinez et al. (2020) values in SNEmcee")
-    axs[0].legend(fontsize=18, loc='upper right')
-    axs[1].get_legend().remove()
-    fig.savefig(os.path.join('figures',output_dir, SN_name + '_martinez_comparison_final.pdf'))
+    axs[0].scatter([], [], color='black', label=SN_label)
+
+    handles, labels = axs[0].get_legend_handles_labels()
+    axs[0].legend(handles[-3:], labels[-3:], fontsize=18, loc='upper right')
+
+    if axs[1].get_legend() is not None:
+        axs[1].get_legend().remove()
+
+    plt.tight_layout()
+    fig.savefig(os.path.join(output_dir, SN_name + '_martinez_comparison_final' + suffix + '.pdf'))
     ################################################ adding bestfit models of martinez
     # Adding Martinez best-fit models
     models_path = os.path.join('results', 'martinez_bestfit_models', f"{SN_name}.csv")
@@ -433,9 +458,24 @@ def lum_veloc_vs_martinez1(SN_name, results_dir, output_dir):   #(old version (j
     axs[1].plot(velocity_data['TIME'], velocity_data['VPH'], color='green', label='Martinez Best-fit')
 
     # Update the legends
-    axs[0].legend(fontsize=18, loc='upper right')
+    handles, labels = axs[0].get_legend_handles_labels()
 
-    fig.savefig(os.path.join('figures', output_dir, SN_name + '_martinez_comparison_with_bestfit.pdf'))
+    legend_dict = dict(zip(labels, handles))
+
+    legend_labels = [
+        'SNEmcee',
+        'Martinez et al. (2020) values in SNEmcee',
+        'Martinez et al. (2020) best-fit models',
+        SN_label
+    ]
+
+    axs[0].legend(
+        [legend_dict[label] for label in legend_labels],
+        legend_labels,
+        fontsize=18, loc='upper right'
+    )
+    plt.tight_layout()
+    fig.savefig(os.path.join(output_dir, SN_name + '_martinez_comparison_with_bestfit' + suffix + '.pdf'))
 
     return fig
 
@@ -483,9 +523,10 @@ def lum_veloc_vs_martinez2(SN_name, results_dir, output_dir):
     axs[0, 0].yaxis.set_label_coords(-0.11, 0.5)  # Adjust x and y positions
     axs[1, 0].yaxis.set_label_coords(-0.11, 0.5)  # Same x position for consistency
 
-    # Enlarge x and y ticks for all subplots
+    # Set x-axis limits and enlarge ticks for all subplots
     for ax_row in axs:
         for ax in ax_row:
+            ax.set_xlim(right=175)
             ax.tick_params(axis='both', which='major', labelsize=12)
             ax.tick_params(axis='both', which='minor', labelsize=12)
 
@@ -530,7 +571,7 @@ def lum_veloc_vs_martinez2(SN_name, results_dir, output_dir):
     return fig
 
 
-def lum_veloc_vs_martinez3(SN_name, results_dir, output_dir):   #paper
+def lum_veloc_vs_martinez3(SN_name, normalization, LumThreshold, results_dir, output_dir):   #paper
     import os
     import pandas as pd
     import matplotlib.pyplot as plt
@@ -544,10 +585,10 @@ def lum_veloc_vs_martinez3(SN_name, results_dir, output_dir):   #paper
     with_csm_color = cmap(1)
 
     # File paths for with-CSM and without-CSM
-    lum_veloc_with_csm_name = SN_name + '_lum-veloc_csm-with_normalizedFalse_TreshLumFalse'
+    lum_veloc_with_csm_name = SN_name + '_lum-veloc_csm-with_normalized' + str(normalization) + '_TreshLum' + str(LumThreshold)
     lum_veloc_with_csm_path = os.path.join(results_dir, lum_veloc_with_csm_name)
 
-    lum_veloc_without_csm_name = SN_name + '_lum-veloc_csm-without_normalizedFalse_TreshLumFalse'
+    lum_veloc_without_csm_name = SN_name + '_lum-veloc_csm-without_normalized' + str(normalization) + '_TreshLum' + str(LumThreshold)
     lum_veloc_without_csm_path = os.path.join(results_dir, lum_veloc_without_csm_name)
 
     # Plotting bolometric luminosity with CSM
@@ -563,7 +604,7 @@ def lum_veloc_vs_martinez3(SN_name, results_dir, output_dir):   #paper
 
     # Plotting bolometric luminosity without CSM
     n_before = len(axs[0].lines)
-    pltsn.plot_result_fit(lum_veloc_without_csm_path, 'lum', axs[0], add_martinez=False)
+    pltsn.plot_result_fit(lum_veloc_without_csm_path, 'lum', axs[0], add_martinez=False, plot_data=False)
     without_csm_lum_lines = axs[0].lines[n_before:]
 
     # Set the SNEmcee without-CSM models to the same blue as in the corner plot
@@ -585,7 +626,7 @@ def lum_veloc_vs_martinez3(SN_name, results_dir, output_dir):   #paper
 
     # Plotting velocities without CSM
     n_before = len(axs[1].lines)
-    pltsn.plot_result_fit(lum_veloc_without_csm_path, 'veloc', axs[1], add_martinez=False)
+    pltsn.plot_result_fit(lum_veloc_without_csm_path, 'veloc', axs[1], add_martinez=False, plot_data=False)
     without_csm_veloc_lines = axs[1].lines[n_before:]
 
     # Set the SNEmcee without-CSM models to the same blue as in the corner plot
@@ -608,6 +649,7 @@ def lum_veloc_vs_martinez3(SN_name, results_dir, output_dir):   #paper
 
     # Enlarge x and y ticks for both subplots
     for ax in axs:
+        ax.set_xlim(right=175)
         ax.tick_params(axis='both', which='major', labelsize=16)
         ax.tick_params(axis='both', which='minor', labelsize=14)
 
@@ -632,7 +674,8 @@ def lum_veloc_vs_martinez3(SN_name, results_dir, output_dir):   #paper
     axs[0].plot([], [], color='orange', label='Martinez et al. (2020) values in SNEmcee')
     axs[0].plot([], [], color='green', label='Martinez et al. (2020) best-fit models')
     axs[0].scatter([], [], color='black', label=SN_label + ' data (Martinez et al. 2020)')
-    axs[0].legend(fontsize=16, loc='upper right')
+    handles, labels = axs[0].get_legend_handles_labels()
+    axs[0].legend(handles[-5:], labels[-5:], fontsize=16, loc='upper right')
 
     # Remove bottom legend
     if axs[1].get_legend() is not None:
@@ -641,60 +684,8 @@ def lum_veloc_vs_martinez3(SN_name, results_dir, output_dir):   #paper
     plt.tight_layout()
 
     # Save final figure
-    fig.savefig(os.path.join('figures', output_dir, SN_name + '_martinez_comparison_with_bestfit.pdf'))
-
+    fig.savefig(os.path.join(output_dir, SN_name + '_martinez_comparison_with_bestfit_normalized' + str(normalization) + '_TreshLum' + str(LumThreshold) + '.pdf'))
     return fig
-
-
-
-def lum_veloc_vs_martinez(SN_name, results_dir, output_dir):
-    fig, axs = plt.subplots(2, 2, sharey='row', figsize=(12, 8), gridspec_kw={'height_ratios': [2, 1.5]})
-
-    # File paths for with-CSM and without-CSM
-    lum_veloc_with_csm_name = SN_name + '_lum-veloc_csm-with_normalizedFalse_TreshLumFalse'
-    lum_veloc_with_csm_path = os.path.join(results_dir, lum_veloc_with_csm_name)
-
-    lum_veloc_without_csm_name = SN_name + '_lum-veloc_csm-without_normalizedFalse_TreshLumFalse'
-    lum_veloc_without_csm_path = os.path.join(results_dir, lum_veloc_without_csm_name)
-
-    # Plotting bolometric luminosity
-    pltsn.plot_result_fit(lum_veloc_with_csm_path, 'lum', axs[0, 0] )
-    pltsn.plot_result_fit(lum_veloc_without_csm_path, 'lum', axs[0, 1] )
-
-    # Plotting velocities
-    pltsn.plot_result_fit(lum_veloc_with_csm_path, 'veloc', axs[1, 0]   )
-    pltsn.plot_result_fit(lum_veloc_without_csm_path, 'veloc', axs[1, 1] )
-
-    axs[1, 0].set_ylim(5000, 12000)
-    axs[1, 1].set_ylim(5000, 12000)
-
-    # Labels for each subplot
-    axs[0, 0].set_ylabel('Log Bolometric Luminosity (erg ${s}^{-1}$)', fontsize=16)
-    axs[1, 0].set_ylabel('Expansion Velocity (km ${s}^{-1}$)', fontsize=16)
-    axs[1, 0].set_xlabel('Rest-Frame Days Relative to Explosion', fontsize=16)
-    axs[1, 1].set_xlabel('Rest-Frame Days Relative to Explosion', fontsize=16)
-
-    axs[0, 0].yaxis.set_label_coords(-0.11, 0.5)  # Adjust x and y positions
-    axs[1, 0].yaxis.set_label_coords(-0.11, 0.5)  # Same x position for consistency
-
-    # Enlarge x and y ticks for all subplots
-    for ax_row in axs:
-        for ax in ax_row:
-            ax.tick_params(axis='both', which='major', labelsize=12)
-            ax.tick_params(axis='both', which='minor', labelsize=12)
-
-    # Adding legends
-    axs[0, 0].scatter([], [], color='black', label=SN_name)
-    axs[0, 0].plot([], [], color='purple', label="SNEmcee with CSM")
-    axs[0, 0].legend(fontsize=14, loc='upper right')
-    axs[0, 1].scatter([], [], color='black', label=SN_name)
-    axs[0, 1].plot([], [], color='purple', label="SNEmcee without CSM")
-    axs[0, 1].legend(fontsize=14, loc='upper right')
-    plt.tight_layout()
-    fig.savefig(os.path.join('figures', output_dir, SN_name + '_martinez_comparison_with_bestfit.pdf'))
-
-    return fig
-
 
 
 def main(argv):
@@ -713,28 +704,38 @@ def main(argv):
                '-s number of steps = <int> [default: 500]\n' \
                '-f figure type = single fit-type plots: lum/veloc/mag [or any combination of those, separated by -] ' \
                'OR walkers OR corner OR comparison plots: ' \
-               'csm_comparison/lum-mag-veloc_comparison/lum-veloc-normalized_comparison/lum-veloc-twostep_comparison/' \
-               'martinez_comparison [required]\n' \
+               'csm_comparison/lum-mag-veloc_comparison/lum-mag-veloc-Tthresh_comparison/' \
+               'lum-veloc-normalized_comparison/lum-veloc-twostep_comparison/' \
+               'martinez_comparison/martinez_single_comparison [default: lum]\n' \
                '-o output directory name = <str> [default: output_<current time>]\n' \
-               '-t fitting_type = lum, veloc, mag, lum-veloc, mag-veloc, lum-mag, lum-veloc-mag [default: False] \n' \
-               '-c csm = with, without, twostep, twostep-carryover [default: False] \n' \
+               '-t fitting_type = lum, veloc, mag, lum-veloc, mag-veloc, lum-mag, lum-veloc-mag [default: lum] \n' \
+               '-c csm = with, without, twostep, twostep-carryover [default: without] \n' \
                '-n normalization = True, False [default: False] \n' \
                '-l luminosity_threshold = True, False [default: False] \n' \
                ''.format(argv[0])
     try:
-        opts, args = getopt.getopt(argv[1:], "hS:s:f:o:t:c:l:n:", ["help", "SN=", "steps=", "type of figure=", "output_dir=",
-                                                                   "fitting type=", "csm=", "normalization=", "luminosity threshold="])
-    except:
+        opts, args = getopt.getopt(argv[1:], "hS:s:f:o:t:c:l:n:",
+                                   ["help", "SN_name=", "steps=", "figure_type=", "output_dir=",
+                                    "fitting_type=", "csm=", "normalization=", "luminosity_threshold="])
+    except getopt.GetoptError as err:
+        print("Error:", err)
         print(arg_help)
+        sys.exit(2)
+    if args:
+        print("Error: unexpected arguments:", ' '.join(args))
         sys.exit(2)
     for opt, arg in opts:
         if opt in ("-h", "--help"):
-            print(arg_help)  # print the help message
-            sys.exit(2)
+            print(arg_help)
+            sys.exit(0)
         elif opt in ("-S", "--SN_name"):
             SN_name = arg
         elif opt in ("-s", "--steps"):
-            n_steps = int(arg)
+            try:
+                n_steps = int(arg)
+            except ValueError:
+                print("Error: number of steps (-s) must be an integer.")
+                sys.exit(2)
         elif opt in ("-f", "--figure_type"):
             type_fig = arg
         elif opt in ("-o", "--output_dir"):
@@ -744,9 +745,62 @@ def main(argv):
         elif opt in ("-c", "--csm"):
             csm = arg
         elif opt in ("-n", "--normalization"):
+            if arg.lower() not in ["true", "false"]:
+                print("Error: normalization (-n) must be True or False.")
+                sys.exit(2)
             normalization = arg.lower() == "true"
+
         elif opt in ("-l", "--luminosity_threshold"):
+            if arg.lower() not in ["true", "false"]:
+                print("Error: luminosity_threshold (-l) must be True or False.")
+                sys.exit(2)
             LumThreshold = arg.lower() == "true"
+    if not SN_name.strip():
+        print("Error: SN name (-S) is required.")
+        sys.exit(2)
+    if n_steps <= 0:
+        print("Error: number of steps (-s) must be positive.")
+        sys.exit(2)
+    valid_fitting_types = [
+        'lum', 'veloc', 'mag',
+        'lum-veloc', 'mag-veloc', 'lum-mag',
+        'lum-veloc-mag'
+    ]
+    if fitting_type not in valid_fitting_types:
+        print("Error: invalid fitting type (-t).")
+        print("Valid fitting types:", ', '.join(valid_fitting_types))
+        sys.exit(2)
+    valid_csm_types = [
+        'with', 'without',
+        'twostep', 'twostep-carryover'
+    ]
+
+    if csm not in valid_csm_types:
+        print("Error: invalid CSM type (-c).")
+        print("Valid CSM types:", ', '.join(valid_csm_types))
+        sys.exit(2)
+    valid_plot_types = ['lum', 'mag', 'veloc']
+
+    valid_special_figures = [
+        'corner',
+        'walkers',
+        'csm_comparison',
+        'lum-mag-veloc_comparison',
+        'lum-mag-veloc-Tthresh_comparison',
+        'lum-veloc-normalized_comparison',
+        'lum-veloc-twostep_comparison',
+        'martinez_comparison',
+        'martinez_single_comparison'
+    ]
+
+    plot_types = type_fig.split('-')
+
+    if type_fig not in valid_special_figures:
+        if (not all(f in valid_plot_types for f in plot_types)
+                or len(plot_types) != len(set(plot_types))):
+            print("Error: invalid figure type (-f).")
+            print(arg_help)
+            sys.exit(2)
     print('SN name:', SN_name)
     print('steps:', n_steps)
     print('output directory:', output_dir)
@@ -771,19 +825,20 @@ def main(argv):
         lum_wCSM_vs_woCSM(SN_name, fitting_type, normalization, LumThreshold, res_dir, step_dir)
     elif type_fig == 'lum-mag-veloc_comparison':
         lum_veloc_vs_mag_veloc(SN_name, csm, normalization, LumThreshold, res_dir, step_dir)
-    elif type_fig == 'lum-mag-veloc-Tthresh_comparison':       #sondos changed Tthersh to Tthresh
-        lum_mag_veloc_Tthresh(SN_name, csm, normalization, res_dir, step_dir)  # sondos chaged to lum_mag_veloc_Tthresh
-        #lum_veloc_vs_mag_veloc(SN_name, csm, normalization, res_dir, step_dir)      #sondos added LumThreshold
+    elif type_fig == 'lum-mag-veloc-Tthresh_comparison':
+        lum_mag_veloc_Tthresh(SN_name, csm, normalization, res_dir, step_dir)
     elif type_fig == 'lum-veloc-normalized_comparison':
         lum_vs_lum_veloc_vs_lum_veloc_normalized(SN_name, csm, LumThreshold, res_dir, step_dir)
     elif type_fig == 'lum-veloc-twostep_comparison':
         lum_veloc_onestep_vs_twostep(SN_name, normalization, LumThreshold, res_dir, step_dir)
     elif type_fig == 'martinez_comparison':
-        lum_veloc_vs_martinez1(SN_name, res_dir, output_dir)
+        lum_veloc_vs_martinez3(SN_name, normalization, LumThreshold, res_dir, step_dir)
+    elif type_fig == 'martinez_single_comparison':
+        lum_veloc_vs_martinez1(SN_name, csm, normalization, LumThreshold, res_dir, step_dir)
     else:
-        print('figure type (-f) should be csm_comparison, lum-mag-veloc_comparison, lum-veloc-normalized_comparison, '
-              'lum-veloc-twostep_comparison,lum-mag-veloc-Tthresh_comparison, martinez_comparison, or any combination of lum, mag and veloc separated by'
-              ' a dash (-)')
+        print("Error: unsupported figure type (-f):", type_fig)
+        sys.exit(2)
 
 if __name__ == "__main__":
     main(sys.argv)
+    plt.close('all')
