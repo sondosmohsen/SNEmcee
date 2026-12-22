@@ -154,8 +154,8 @@ python3 run_mcmc_snec_for_all_SNe.py \
 | --- | --- | --- | --- |
 | `-S` | SN name | e.g., `SN2020bij` | Required |
 | `-t` | Fitting type | `lum`, `veloc`, `mag`, `lum-veloc`, `mag-veloc`, `lum-mag`, `lum-veloc-mag` | `lum` |
-| `-s` | Number of steps | Integer | `500` |
-| `-b` | Burn-in steps | Integer | `300` |
+| `-s` | Number of steps | Positive integer | `500` |
+| `-b` | Burn-in steps | Non-negative integer smaller than the number of steps | `300` |
 | `-w` | Number of walkers | Integer | `30` |
 | `-o` | Output directory name | Directory name | `output_<current time>` |
 | `-c` | CSM fitting mode | `with`, `without`, `twostep`, `twostep-carryover` | `with` |
@@ -269,13 +269,15 @@ python3 plot_snec_fits_wrapper.py \
 | Argument | Description | Options | Default |
 | --- | --- | --- | --- |
 | `-S` | SN name | e.g., `SN2020bij` | Required |
-| `-s` | Number of steps | Integer | `500` |
+| `-s` | Number of steps | Positive integer | `500` |
 | `-f` | Figure type | `lum`, `veloc`, `mag` (or any combination separated by `-`), `corner`, `walkers`, or comparison plots listed below | `lum` |
-| `-o` | Output directory name | Directory name | `output_<current time>` |
+| `-o` | MCMC output directory name | Directory name of an existing MCMC run | `output_<current time>` |
 | `-t` | Fitting type | `lum`, `veloc`, `mag`, `lum-veloc`, `mag-veloc`, `lum-mag`, `lum-veloc-mag` | `lum` |
 | `-c` | CSM fitting mode | `with`, `without`, `twostep`, `twostep-carryover` | `without` |
 | `-n` | Normalization | `True`, `False` | `False` |
 | `-l` | Luminosity threshold | `True`, `False` | `False` |
+
+The SN name must be provided, and the number of steps must be a positive integer. Boolean arguments accept `True` or `False` (case-insensitive). Invalid arguments, fitting types, CSM fitting modes, and figure types are rejected before plotting.
 
 ### Figure types
 
@@ -295,14 +297,17 @@ python3 plot_snec_fits_wrapper.py \
 - `lum-veloc-normalized_comparison`
 - `lum-veloc-twostep_comparison`
 - `martinez_comparison`
+- `martinez_single_comparison`
 
 The fitting settings should match those used in the original MCMC run.
 
 The required MCMC runs must be completed before generating comparison plots. Burn-in steps are removed separately for each walker before generating posterior distributions and model fit plots. Both walker-major and step-major storage orders are supported, provided that the correct `chain_order` is specified in `run_parameters.csv`.
 
-The `martinez_comparison` option also requires additional model files from Martinez et al. (2020).
+The `martinez_comparison` option compares SNEmcee fits with and without CSM to the results of Martinez et al. (2020).
 
-The `martinez_comparison` option expects MCMC results generated with normalization and the luminosity threshold disabled.
+The `martinez_single_comparison` option compares a single SNEmcee fit, using the selected CSM fitting mode, to the results of Martinez et al. (2020).
+
+Both options require additional model files from Martinez et al. (2020) and support the selected normalization and luminosity threshold settings.
 
 ### Example plotting command
 
@@ -324,19 +329,62 @@ Output files will be stored in:
 figures/<output directory>/<number of steps>step/
 ```
 
-The Martinez comparison plots are stored in:
+All plots, including the Martinez comparison plots, are stored in the corresponding step directory.
 
-```text
-figures/<output directory>/
-```
+Figure filenames include the SN name and the relevant fitting settings, such as fitting type, CSM fitting mode, normalization, and luminosity threshold, to prevent overwriting figures generated with different settings.
+
+Regenerating a figure with the same settings replaces the existing figure.
 
 Output files will include summary figures, depending on the selected figure type:
 
 - Fits of models to the input observation data for that SN.
 - Comparison of model fits for each run-type compared, including the input observation data for that SN.
-- Corner plot of posterior distributions for each parameter.
-- Comparison corner plot with the posterior distributions for each run type overlaid on one another.
-- Chain plots for each parameter, with the burn-in region indicated.
+- Corner plot of posterior distributions for each parameter, with a legend identifying the CSM fitting mode.
+- Comparison corner plot with the posterior distributions for each run type overlaid on one another, using common parameter ranges and equal total weights for each posterior distribution, regardless of the number of samples.
+- Chain plots for each parameter, with the burn-in region indicated. The plots are saved in a separate `<model_name>_walkers/` subdirectory within the corresponding step directory.
+
+For example, the walker plots for a `lum-veloc` fit of SN2020bij without CSM are stored in:
+
+```text
+figures/example/1000step/
+└── SN2020bij_lum-veloc_csm-without_normalizedFalse_TreshLumFalse_walkers/
+    ├── Mzams.pdf
+    ├── Ni.pdf
+    ├── E.pdf
+    ├── R.pdf
+    ├── K.pdf
+    ├── Mix.pdf
+    ├── S.pdf
+    └── t.pdf
+```
+
+Separate subdirectories prevent walker plots from different fitting runs from overwriting one another.
+
+### Log-likelihoods
+
+The `log_likelihoods.txt` file is saved in the corresponding step directory and contains the following columns:
+
+| Column | Description |
+| --- | --- |
+| `model_name` | Model identifier, including the fitting settings |
+| `fit_type` | Data type used to evaluate the log-likelihood (`lum`, `mag`, or `veloc`) |
+| `log_likelihood` | Mean log-likelihood of the posterior samples selected for plotting (SNEmcee), or log-likelihood evaluated at the published best-fit parameters (Martinez) |
+
+Log-likelihoods can also be evaluated for data types that were not included in the original MCMC fit.
+
+The log-likelihoods are evaluated using the normalization and temperature threshold settings associated with each fitting run.
+
+Each combination of `model_name` and `fit_type` is stored only once. Regenerating a plot updates the corresponding log-likelihood without overwriting results for other models or data types.
+
+Log-likelihoods evaluated using the parameters of Martinez et al. (2020) within the SNEC model grid are stored separately in:
+
+```text
+figures/martinez/log_likelihoods.txt
+```
+
+The Martinez model identifiers include the normalization and luminosity threshold settings.
+
+The plotting log-likelihoods are distinct from the individual MCMC log-posterior values stored in `log_posteriors.csv`.
 
 ## Citation
 
