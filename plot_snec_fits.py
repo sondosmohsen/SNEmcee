@@ -24,6 +24,7 @@ def add_likelihood_to_file(model_name, fit_type, likeli, output_dir):
         f.to_csv(filepath)
     f = pd.read_csv(filepath, index_col=0)
     f = pd.concat([f, pd.DataFrame({'model_name':model_name, 'fit_type':fit_type, 'log_likelihood':likeli},index=[0])],ignore_index=True)
+    f = f.drop_duplicates(subset=['model_name', 'fit_type'], keep='last')
     f.to_csv(filepath)
 
 
@@ -127,12 +128,14 @@ def add_model_martinez(SN_name, ranges_dict, x_data, y_data, dy_data, fig_type, 
     log_likeli = np.mean(log_likeli)
     ax.legend(fontsize=12)
     output_dir = os.path.join('figures', 'martinez')
-    add_likelihood_to_file(SN_name+'_martinez', fig_type, log_likeli, output_dir)
+    model_name = SN_name + '_martinez_normalized' + str(normalization) \
+                 + '_TreshLum' + str(LumThreshold)
+    add_likelihood_to_file(model_name, fig_type, log_likeli, output_dir)
     return ax
 
 
 
-def plot_lum_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax, normalization, LumThreshold, add_martinez=False):
+def plot_lum_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax, normalization, LumThreshold, add_martinez=False, plot_data=True):
     data = data_dict['lum']
     data_x = data['t_from_explosion']
     data_y = data['Lum']
@@ -172,7 +175,8 @@ def plot_lum_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax
     # Convert luminosity uncertainties to logarithmic space.
     data_dy0 = np.log10(data_y) - np.log10(data_y - dy0)
     data_dy1 = np.log10(data_y + dy1) - np.log10(data_y)
-    ax.errorbar(data_x, np.log10(data_y), yerr=[data_dy0, data_dy1], marker='o', linestyle='None', color='k')
+    if plot_data:
+        ax.errorbar(data_x, np.log10(data_y), yerr=[data_dy0, data_dy1], marker='o', linestyle='None', color='k')
     param_dict = get_param_results_dict(sampler_df, ranges_dict)
     results_text = result_text_from_dict(param_dict, ranges_dict)
     handles, labels = ax.get_legend_handles_labels()
@@ -187,7 +191,7 @@ def plot_lum_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax
     return ax, log_likeli
 
 
-def plot_veloc_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax, normalization, LumThreshold, add_martinez=False):
+def plot_veloc_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax, normalization, LumThreshold, add_martinez=False, plot_data=True):
     data = data_dict['veloc']
     data_x = data['t_from_explosion']
     data_y = data['veloc']
@@ -219,7 +223,8 @@ def plot_veloc_with_fit(SN_name, data_dict, sampler_df, ranges_dict, n_walkers, 
     if add_martinez:
         ax = add_model_martinez(SN_name, ranges_dict, data_x, data_y, data_dy, 'veloc', ax, normalization, LumThreshold)
     # real observations for the SN
-    ax.errorbar(data_x, data_y, yerr=data_dy, marker='o', linestyle='None', color='k')
+    if plot_data:
+        ax.errorbar(data_x, data_y, yerr=data_dy, marker='o', linestyle='None', color='k')
     ax.set_xlim(-2, 200)
     ax.tick_params(axis='both', which='major', labelsize=10)
     return ax, log_likeli
@@ -367,7 +372,16 @@ def overlay_corner_plot(result_paths_list, output_dir, name_list, filename):
     }
     labels = [label_map.get(lab, lab) for lab in raw_labels]
     #####
-    corner_range = [1.] * len(labels)
+    corner_range = []
+    for key in raw_labels:
+        lower = min(samples[key].min() for samples in flat_sampler_list)
+        upper = max(samples[key].max() for samples in flat_sampler_list)
+
+        if lower == upper:
+            padding = max(abs(lower) * 0.01, 0.01)
+            lower -= padding
+            upper += padding
+        corner_range.append((lower, upper))
     color_corner.overlaid_corner(
         flat_sampler_list,
         name_list,
@@ -379,14 +393,10 @@ def overlay_corner_plot(result_paths_list, output_dir, name_list, filename):
      #f_corner = corner.corner(sampler_chain_flat, labels=labels, range=corner_range)
      #f_corner.savefig(os.path.join(output_dir, 'corner_plot.png'))
 
-def chain_plots(result_path, output_dir, first_stage_steps=None):
-    # (result_paths_list, output_dir, name_list, filename):
+def chain_plots(result_path, output_dir):
     run_params_path = os.path.join(result_path, 'run_parameters.csv')
     run_params = pd.read_csv(run_params_path, index_col=0).T
     ranges_dict = import_ranges(run_params.columns.values, run_params)
-    params = ranges_dict.keys()
-    n_walkers = int(run_params.iloc[0]['n_walkers'])
-    n_steps = int(run_params.iloc[0]['n_steps'])
     burn_in = int(run_params.iloc[0]['burn_in'])
     sampler_chain = load_sampler_chain(
         result_path, run_params, ranges_dict)
@@ -398,14 +408,11 @@ def chain_plots(result_path, output_dir, first_stage_steps=None):
         plt.xlabel('Step Number')
         plt.ylabel(key)
         plt.axvspan(0, burn_in, alpha=0.1, color='grey')
-        if first_stage_steps is not None:
-            plt.axvline(x=first_stage_steps, color='black')
-            plt.axvspan(first_stage_steps, first_stage_steps+burn_in, alpha=0.1, color='grey')
         plt.tight_layout()
         plt.savefig(os.path.join(output_dir, key + '.pdf'))
+        plt.close()
 
-
-def get_args_from_file(result_path, ax, data_type, add_martinez=False):
+def get_args_from_file(result_path, ax, data_type, add_martinez=False, plot_data=True):
     run_params_path = os.path.join(result_path, 'run_parameters.csv')
     run_params = pd.read_csv(run_params_path, index_col=0).T
     ranges_dict = import_ranges(run_params.columns.values, run_params)
@@ -420,19 +427,21 @@ def get_args_from_file(result_path, ax, data_type, add_martinez=False):
     sampler_df = load_sampler_no_burnin(
         result_path, run_params, ranges_dict)
     args = [SN_name, data_dict, sampler_df, ranges_dict, n_walkers, ax, normalization, LumThreshold, add_martinez]
+    if data_type in ['lum', 'veloc']:
+        args.append(plot_data)
     return args
 
 
-def plot_result_fit(result_path, plot_types, ax, add_martinez=False):
+def plot_result_fit(result_path, plot_types, ax, add_martinez=False, plot_data=True):
     run_params_path = os.path.join(result_path, 'run_parameters.csv')
     run_params = pd.read_csv(run_params_path, index_col=0).T
     ranges_dict = import_ranges(run_params.columns.values, run_params)
     mcmc_snec.initialize_empty_models(ranges_dict)
     if 'lum' in plot_types:
-        args = get_args_from_file(result_path, ax, 'lum', add_martinez)
+        args = get_args_from_file(result_path, ax, 'lum', add_martinez, plot_data=plot_data)
         ax, log_likeli = plot_lum_with_fit(*args)
     if 'veloc' in plot_types:
-        args = get_args_from_file(result_path, ax, 'veloc', add_martinez)
+        args = get_args_from_file(result_path, ax, 'veloc', add_martinez, plot_data=plot_data)
         ax, log_likeli =plot_veloc_with_fit(*args)
     if 'mag' in plot_types:
         args = get_args_from_file(result_path, ax, 'mag')
