@@ -17,7 +17,7 @@ CORNER_KWARGS = dict(
     # max_n_ticks=3,
 )
 
-def overlaid_corner(samples_list, sample_labels, corner_range, param_labels, output_dir, filename):
+def overlaid_corner(samples_list, sample_labels, corner_range, param_labels, output_dir, filename, truths=None):
     """Plots multiple corners on top of each other"""
     # get some constants
     n = len(samples_list)
@@ -28,20 +28,29 @@ def overlaid_corner(samples_list, sample_labels, corner_range, param_labels, out
     fig = corner.corner(
         samples_list[0],
         range=corner_range,
+        weights=get_normalisation_weight(len(samples_list[0]), max_len),
         labels=param_labels,   # i added
         color=colors[0],
+        truths=truths,
+        truth_color='black',
         **CORNER_KWARGS
     )
     for idx in range(1, n):
         fig = corner.corner(
             samples_list[idx],
             fig=fig,
+            range=corner_range,
             weights=get_normalisation_weight(len(samples_list[idx]), max_len),
             labels=param_labels,
-
             color=colors[idx],
             **CORNER_KWARGS
         )
+    # Dashed lines for the true parameter values
+    if truths is not None:
+        for ax in fig.axes:
+            for line in ax.lines:
+                if line.get_color() == 'black':
+                    line.set_linestyle('--')
     plt.legend(
         handles=[
             mlines.Line2D([], [], color=colors[i], label=sample_labels[i])
