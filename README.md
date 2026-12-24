@@ -173,9 +173,9 @@ python3 run_mcmc_snec_for_all_SNe.py \
 | `-c` | CSM fitting mode | `with`, `without`, `twostep`, `twostep-carryover` | `with` |
 | `-n` | Normalization | `True`, `False` | `False` |
 | `-l` | Luminosity threshold | `True`, `False` | `False` |
-| `-p` | Nonuniform priors | `True` to enable a Gaussian prior on `S`; omit to disable | `None` |
+| `-p` | Nonuniform priors | `True` to enable a Gaussian prior on `S`; `False` or omit to disable | `None` |
 
-When normalization is enabled, each log-likelihood contribution is divided by the number of data points in the corresponding dataset.
+When normalization is enabled, each log-likelihood contribution is divided by the number of data points used in the corresponding dataset, or in each photometric filter for magnitude fits.
 
 The temperature threshold (10<sup>3.5</sup> K) is always applied to velocity and magnitude fits, and is optionally applied to bolometric luminosity fits using the `-l` argument.
 
@@ -302,18 +302,22 @@ The SN name must be provided, and the number of steps must be a positive integer
 | `lum` | Bolometric light curve fit |
 | `veloc` | Fe II 5169 velocity fit |
 | `mag` | Multi-band magnitude fits |
-| `corner` | Corner plot of the posterior distributions |
+| `corner` | Corner plot of the posterior distributions for a single MCMC fit, using the selected fitting type (`-t`) and CSM fitting mode (`-c`) |
 | `walkers` | Chain plots for each parameter |
 
 ### Comparison plots
 
-- `csm_comparison`
-- `lum-mag-veloc_comparison`
-- `lum-mag-veloc-Tthresh_comparison`
-- `lum-veloc-normalized_comparison`
-- `lum-veloc-twostep_comparison`
-- `martinez_comparison`
-- `martinez_single_comparison`
+| Figure type | Required MCMC fits | Relevant fitting arguments | Output figures |
+| --- | --- | --- | --- |
+| `csm_comparison` | Two fits: with and without CSM | `-t`, `-n`, `-l` | Bolometric light curve comparison and overlaid corner plot |
+| `lum-mag-veloc_comparison` | Two fits: `lum-veloc` and `mag-veloc` | `-c`, `-n`, `-l` | Bolometric light curve, magnitude and velocity comparisons, and overlaid corner plot |
+| `lum-mag-veloc-Tthresh_comparison` | Four fits: `lum-veloc` and `mag-veloc`, each with and without the luminosity threshold | `-c`, `-n` | Bolometric light curve, magnitude and velocity comparisons |
+| `lum-veloc-normalized_comparison` | Three fits: `lum` without normalization, `lum-veloc` without normalization, and `lum-veloc` with normalization | `-c`, `-l` | Bolometric light curve and velocity comparisons, and overlaid corner plot |
+| `lum-veloc-twostep_comparison` | Three `lum-veloc` fits: one-step with CSM, two-step without prior carryover, and two-step with prior carryover | `-n`, `-l` | Bolometric light curve and velocity comparisons, and overlaid corner plot |
+| `martinez_comparison` | Two `lum-veloc` fits: with and without CSM | `-n`, `-l` | Bolometric light curve and velocity comparisons with Martinez et al. (2020) |
+| `martinez_single_comparison` | One `lum-veloc` fit with the selected CSM fitting mode | `-c`, `-n`, `-l` | Bolometric light curve and velocity comparisons with Martinez et al. (2020) |
+
+All comparison plots require the SN name (`-S`), number of steps (`-s`), and the output directory name (`-o`) of the existing MCMC runs. The comparison type determines which fitting configurations are compared.
 
 The fitting settings should match those used in the original MCMC run.
 
@@ -337,6 +341,39 @@ python3 plot_snec_fits_wrapper.py \
     -c with
 ```
 
+### Example corner plots
+
+To generate a corner plot for a single MCMC fit with CSM:
+
+```bash
+python3 plot_snec_fits_wrapper.py \
+    -S SN2020bij \
+    -s 1000 \
+    -f corner \
+    -o example \
+    -t lum-veloc \
+    -c with \
+    -n False \
+    -l False
+```
+
+To generate a corner plot for a single fit without CSM, use the same command with `-c without`.
+
+To compare the fits with and without CSM:
+
+```bash
+python3 plot_snec_fits_wrapper.py \
+    -S SN2020bij \
+    -s 1000 \
+    -f csm_comparison \
+    -o example \
+    -t lum-veloc \
+    -n False \
+    -l False
+```
+
+The comparison generates both light curve comparison figures and an overlaid corner plot. Both MCMC fits must already exist in the same output directory, with matching step counts, fitting types, normalization and luminosity threshold settings.
+
 ## Plotting outputs
 
 Output files will be stored in:
@@ -358,6 +395,10 @@ Output files will include summary figures, depending on the selected figure type
 - Corner plot of posterior distributions for each parameter, with a legend identifying the CSM fitting mode.
 - Comparison corner plot with the posterior distributions for each run type overlaid on one another, using common parameter ranges and equal total weights for each posterior distribution, regardless of the number of samples.
 - Chain plots for each parameter, with the burn-in region indicated. The plots are saved in a separate `<model_name>_walkers/` subdirectory within the corresponding step directory.
+
+The dashed lines in the one-dimensional posterior histograms indicate the 16th and 84th percentiles, consistent with the uncertainties reported in `final_results.csv`.
+
+For fits without CSM, the parameters `R` and `K` are fixed to zero. In corner plots, these parameters are shown as vertical lines at zero in the diagonal panels. Their two-dimensional posterior contours are omitted to avoid displaying artificial parameter uncertainties caused by histogram binning and smoothing. The posterior distributions of the free parameters remain unchanged.
 
 For example, the walker plots for a `lum-veloc` fit of SN2020bij without CSM are stored in:
 
