@@ -443,7 +443,6 @@ def lum_veloc_vs_martinez1(SN_name, csm, normalization, LumThreshold, results_di
         axs[1].get_legend().remove()
 
     plt.tight_layout()
-    fig.savefig(os.path.join(output_dir, SN_name + '_martinez_comparison_final' + suffix + '.pdf'))
     ################################################ adding bestfit models of martinez
     # Adding Martinez best-fit models
     models_path = os.path.join('results', 'martinez_bestfit_models', f"{SN_name}.csv")
